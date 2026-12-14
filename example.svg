@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 412" width="1120" height="412" role="img" aria-labelledby="title desc">
+<title id="title">Search across two possible endings</title>
+<desc id="desc">Three messages are shared. The phrase Lantern Bay is found only on the alternate route, which can be exported separately.</desc>
+<rect x="0" y="0" width="1120" height="412" rx="18" fill="#f5f3fa" stroke="none" stroke-width="1"/>
+<text x="38" y="48" font-family="Arial, Liberation Sans, sans-serif" text-anchor="start" font-size="32" fill="#172936" font-weight="700" xml:space="preserve">One question, two routes</text>
+<rect x="752" y="20" width="331" height="44" rx="22" fill="#ffffff" stroke="#c9c2d9" stroke-width="1"/>
+<circle cx="778" cy="40" r="8" fill="none" stroke="#593a90" stroke-width="2.5"/>
+<path d="M784 46l7 7" stroke="#593a90" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="808" y="49" font-family="Arial, Liberation Sans, sans-serif" text-anchor="start" font-size="20" fill="#172936" font-weight="500" xml:space="preserve">Lantern Bay</text>
+<text x="1060" y="48" font-family="Arial, Liberation Sans, sans-serif" text-anchor="end" font-size="17" fill="#593a90" font-weight="700" xml:space="preserve">1 hit</text>
+<rect x="35" y="86" width="394" height="257" rx="14" fill="#ffffff" stroke="#dad5e5" stroke-width="1"/>
+<text x="58" y="121" font-family="Arial, Liberation Sans, sans-serif" text-anchor="start" font-size="22" fill="#172936" font-weight="700" xml:space="preserve">3 shared messages</text>
+<path d="M75 158V302" stroke="#b7afcc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle cx="75" cy="165" r="16" fill="#dbd6ec" stroke="none" stroke-width="0"/>
+<text x="75" y="171" font-family="Arial, Liberation Sans, sans-serif" text-anchor="middle" font-size="17" fill="#593a90" font-weight="700" xml:space="preserve">1</text>
+<text x="106" y="171" font-family="Arial, Liberation Sans, sans-serif" text-anchor="start" font-size="19" fill="#172936" font-weight="500" xml:space="preserve">Plan a night train poster</text>
+<circle cx="75" cy="230" r="16" fill="#593a90" stroke="none" stroke-width="0"/>
+<text x="75" y="236" font-family="Arial, Liberation Sans, sans-serif" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" xml:space="preserve">2</text>
+<text x="106" y="236" font-family="Arial, Liberation Sans, sans-serif" text-anchor="start" font-size="19" fill="#172936" font-weight="500" xml:space="preserve">Show the departure platform</text>
+<circle cx="75" cy="295" r="16" fill="#dbd6ec" stroke="none" stroke-width="0"/>
+<text x="75" y="301" font-family="Arial, Liberation Sans, sans-serif" text-anchor="middle" font-size="17" fill="#593a90" font-weight="700" xml:space="preserve">3</text>
+<text x="106" y="301" font-family="Arial, Liberation Sans, sans-serif" text-anchor="start" font-size="19" fill="#172936" font-weight="500" xml:space="preserve">Suggest a headline and route</text>
+<path d="M429 215H468Q488 215 488 195V165Q488 145 508 145H538" stroke="#adadc1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M429 215H468Q488 215 488 235V265Q488 285 508 285H538" stroke="#593a90" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle cx="446" cy="215" r="5" fill="#593a90" stroke="none" stroke-width="0"/>
+<rect x="538" y="86" width="546" height="118" rx="14" fill="#ffffff" stroke="#dad5e5" stroke-width="1"/>
+<text x="560" y="115" font-family="Arial, Liberation Sans, sans-serif" text-anchor="start" font-size="16" fill="#617080" font-weight="700" xml:space="preserve">PATH 1   /   CURRENT</text>
+<text x="560" y="148" font-family="Arial, Liberation Sans, sans-serif" text-anchor="start" font-size="25" fill="#172936" font-weight="700" xml:space="preserve">Wake up in the mountains</text>
+<text x="560" y="180" font-family="Liberation Mono, Courier New, monospace" text-anchor="start" font-size="16" fill="#172936" font-weight="400" xml:space="preserve">Old Town 20:15 → Pine Valley 23:10 → Summit 07:05</text>
+<rect x="538" y="225" width="546" height="118" rx="14" fill="#eee7fd" stroke="#593a90" stroke-width="2"/>
+<text x="560" y="254" font-family="Arial, Liberation Sans, sans-serif" text-anchor="start" font-size="16" fill="#593a90" font-weight="700" xml:space="preserve">PATH 2   /   ALTERNATE</text>
+<text x="560" y="287" font-family="Arial, Liberation Sans, sans-serif" text-anchor="start" font-size="25" fill="#172936" font-weight="700" xml:space="preserve">Follow the coast after dark</text>
+<rect x="701" y="300" width="111.6" height="25" rx="4" fill="#ffdf85" stroke="none" stroke-width="1"/>
+<text x="560" y="319" font-family="Liberation Mono, Courier New, monospace" text-anchor="start" font-size="16" fill="#172936" font-weight="400" xml:space="preserve">Harbor 21:30 → Lantern Bay 23:40 → Sea Cliffs 06:20</text>
+<text x="38" y="387" font-family="Arial, Liberation Sans, sans-serif" text-anchor="start" font-size="21" fill="#593a90" font-weight="700" xml:space="preserve">Export path 2</text>
+<text x="211" y="387" font-family="Arial, Liberation Sans, sans-serif" text-anchor="start" font-size="20" fill="#485f70" font-weight="400" xml:space="preserve">Keep the three shared messages and the coastal answer.</text>
+</svg>
