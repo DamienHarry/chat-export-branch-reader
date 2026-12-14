@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Search ChatGPT conversation export JSON files offline. Inspect alternative branches and download one path as literal Markdown or plain text.">
+<title>Branch Reader · Offline chat export viewer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect fill='%235e438e' width='48' height='48' rx='13'/%3E%3Cpath fill='none' stroke='white' stroke-width='3' d='M14 11v26m0-7C14 17 34 27 34 12'/%3E%3Cg fill='%23f0ce73'%3E%3Ccircle cx='14' cy='11' r='5'/%3E%3Ccircle cx='34' cy='11' r='5'/%3E%3Ccircle cx='14' cy='37' r='5'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+:root{--ink:#272132;--muted:#655f70;--paper:#fff;--bg:#f6f4f0;--purple:#60418f;--lav:#f3effb;--line:#e1dce3;--gold:#ffe295;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.52 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,"PingFang SC","Microsoft YaHei",sans-serif}
+h1,h2,h3,p{margin:0}body.hot{outline:4px dashed var(--purple);outline-offset:-5px}
+input,button,select{font:inherit;color:inherit;border:1px solid #d3cdd9;background:#fff;border-radius:9px;min-width:0;min-height:38px;padding:8px 12px;font-size:14px}
+button,select,summary,label{cursor:pointer}
+button{font-weight:600}button:hover:not(:disabled),select:hover{background:#f5f0fd;border-color:#9f8abb}
+button:disabled{cursor:default;opacity:.48}
+button.primary{color:white;background:var(--purple);border-color:var(--purple)}
+button.primary:hover:not(:disabled){background:#452b70}
+button.plain{border-color:transparent;color:var(--purple);background:transparent}
+input[type=checkbox]{width:15px;height:15px;min-height:0;margin:0 5px 2px 0;vertical-align:middle;accent-color:var(--purple)}
+:focus-visible{outline:3px solid #9b63ce;outline-offset:2px}
+a{color:var(--purple);text-underline-offset:3px}
+.wrap{width:min(94%,1340px);margin:auto}
+.bar,.group,.logo{display:flex;align-items:center;flex-wrap:wrap;gap:9px}.bar{justify-content:space-between}
+.meta{color:var(--muted);font-size:13px}header{background:var(--paper);border-bottom:1px solid var(--line)}
+nav{padding:12px 0;min-height:66px}.logo{font-size:20px;letter-spacing:-.5px;font-weight:700}.logo svg{width:35px}
+.head{padding-block:21px}.head h1{font-size:28px;font-weight:680;letter-spacing:-.65px}.head p{font-size:14px;color:var(--muted);margin-top:3px;max-width:740px}
+.head .group{gap:5px}
+.tag{display:inline-flex;align-items:center;gap:5px;border-radius:5px;padding:4px 8px;background:#fff0c8;color:#775112;font:600 12px var(--mono)}
+#status{padding:11px 14px;margin-bottom:13px;color:#77411c;background:#fff3d4;border-radius:9px}
+.frame{display:grid;grid-template-columns:285px minmax(0,1fr);background:white;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 2px 7px #3a203a04}
+aside{background:#fdfcfe;min-width:0;border-right:1px solid var(--line)}
+.search{padding:15px}.search h2{font-size:17px}
+#query{width:100%;margin:12px 0 5px;background:#fff}#count{margin-top:6px;font-variant-numeric:tabular-nums}
+#history{max-height:570px;overflow:auto;border-top:1px solid var(--line)}
+.entry{display:block;padding:15px;text-align:left;background:transparent;border:0;border-radius:0;border-bottom:1px solid var(--line);border-left:4px solid transparent;width:100%}
+.entry[aria-current=true]{background:#f0ebfa;border-left-color:var(--purple)}.entry strong,.entry small{display:block}
+.entry strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:620}
+.entry small{font-weight:400;font-size:12px;margin-top:6px;color:var(--muted)}.entry .where{font:12px var(--mono);color:#795a90}
+.pager{padding:10px;border-top:1px solid var(--line)}.pager button{font-size:13px;padding:6px}
+#reader{min-width:0}.detail{padding:18px 22px 14px;border-bottom:1px solid var(--line)}
+#title{font-size:22px;letter-spacing:-.4px;font-weight:650;overflow-wrap:anywhere}.detail .bar{align-items:flex-start}
+#about{margin:4px 0 0}.right{display:flex;flex-direction:column;align-items:end;gap:7px}
+#paths{background:#f9f7fd;padding:14px 22px;border-bottom:1px solid var(--line)}#paths h3{font-size:14px}
+#path{max-width:100%;flex:1;min-width:80px}#pathTag{font-size:12px;color:#563b84;font-weight:600}
+#more{margin-top:10px}.strip{display:flex;align-items:center;gap:3px;max-width:100%;overflow:hidden;flex:1;min-width:100px}
+.tick{height:8px;border-radius:3px;background:#a994c8;flex:auto;max-width:52px;min-width:2px}.tick.user{background:#f2b853}.tick.shared{background:#cdc6d4}
+#messageList{padding:0 24px;max-height:530px;overflow:auto;scrollbar-gutter:stable}
+.message{display:grid;gap:11px;grid-template-columns:30px 1fr;padding:20px 0;border-top:1px solid #ede9f1}
+.message:first-child{border:0}.message>div{min-width:0}
+.avatar{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#e9e2f7;color:#563a84;font-weight:700}
+.user .avatar{background:#faeac6;color:#7c520b}.role{font-size:14px;font-weight:650;display:flex;align-items:center;gap:8px}
+.role small{font:12px var(--mono);color:var(--muted)}.msg{margin-top:5px;white-space:pre-wrap;unicode-bidi:plaintext;overflow-wrap:anywhere;line-height:1.65;max-width:85ch}
+.msg button{display:block;margin:6px 0}
+.message.jump{background:#fffbeb}
+mark{background:#ffe395;color:inherit;border-radius:3px}.empty{padding:55px 18px;color:var(--muted);text-align:center}
+#warning{padding:10px 22px;background:#fff1dc;color:#743914;font-size:13px}
+#note{padding:12px 22px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+footer{padding:16px 0 30px;font-size:13px;color:var(--muted)}footer a{font-weight:600}
+details{max-width:830px}summary{color:var(--purple);font-weight:600}details p{margin-top:8px}
+html[lang=zh] h1,html[lang=zh] #title{letter-spacing:0}
+@media(max-width:1050px){.frame{grid-template-columns:235px minmax(0,1fr)}.right{align-items:start}.detail{padding:14px 16px}#title{font-size:19px}.wrap{width:95%}}
+@media(max-width:800px){
+ .frame{display:block}.head{padding-block:13px}.head h1{font-size:23px}aside{border-right:0;border-bottom:1px solid var(--line)}
+ #history{display:flex;max-height:112px;overflow:auto}.entry{flex:0 0 205px;padding:10px 12px;border-bottom:0;border-right:1px solid var(--line)}
+ .entry small{margin-top:4px}.search{padding:12px}#query{margin-top:7px}#messageList{padding:0 14px}.message{padding:13px 0;gap:8px}
+ #paths,#note,#warning{padding:12px}.detail{padding:12px}.detail .bar{gap:11px}
+ button,select{font-size:13px;padding:7px 10px}nav .meta{display:none}.logo{font-size:17px;gap:6px}.logo svg{width:30px}
+ #paths h3{width:100%}.head .group{gap:5px}nav{padding-block:8px;min-height:58px}
+ #title{font-size:18px}.msg{font-size:14px}.right{align-items:start;flex-direction:row;flex-wrap:wrap;gap:6px}
+}
+</style>
+</head>
+<body>
+<header>
+  <nav class="wrap bar">
+    <div class="logo"><svg viewBox="0 0 48 48" aria-hidden="true"><rect fill="#5e438e" width="48" height="48" rx="13"/><path fill="none" stroke="white" stroke-width="3" d="M14 11v26m0-7C14 17 34 27 34 12"/><g fill="#f0ce73"><circle cx="14" cy="11" r="5"/><circle cx="34" cy="11" r="5"/><circle cx="14" cy="37" r="5"/></g></svg>Branch Reader</div>
+    <div class="group"><span class="meta" data-t="privacy"></span><button class="plain" id="lang"></button><button id="offline" data-t="offline"></button></div>
+  </nav>
+</header>
+<main class="wrap">
+  <section class="bar head">
+    <div><h1 data-t="hero"></h1><p data-t="intro"></p></div>
+    <div class="group"><button class="plain" id="example" data-t="example"></button><button id="clear" data-t="clear"></button>
+      <input type="file" multiple accept=".json,application/json" id="files" hidden>
+      <button class="primary" id="load" data-t="load"></button>
+    </div>
+  </section>
+  <div id="status" role="alert" hidden></div>
+  <div class="frame">
+    <aside>
+      <div class="search">
+        <div class="bar"><h2 data-t="library"></h2><span class="tag" id="sample" data-t="sample"></span></div>
+        <input id="query" type="search" autocomplete="off" spellcheck="false" maxlength="200">
+        <p id="count" class="meta" role="status"></p>
+      </div>
+      <div id="history"></div>
+      <div class="pager bar" id="books"><button id="older">←</button><span id="bookPage" class="meta"></span><button id="newer">→</button></div>
+    </aside>
+    <section id="reader">
+      <div id="empty" class="empty"></div>
+      <div id="reading" hidden>
+        <div class="detail">
+          <div class="bar">
+            <div><h2 id="title"></h2><p id="about" class="meta"></p></div>
+            <div class="right">
+              <div class="group"><button id="md" data-t="md"></button><button id="txt" data-t="txt"></button></div>
+              <label class="meta"><input id="withTitle" type="checkbox"><span data-t="withTitle"></span></label>
+            </div>
+          </div>
+        </div>
+        <div id="paths">
+          <div class="group">
+            <h3 data-t="path"></h3>
+            <button id="prev">←</button><select id="path"></select><button id="next">→</button>
+          </div>
+          <div class="bar" id="more"><div class="strip" aria-hidden="true" id="strip"></div><span id="pathTag" role="status"></span></div>
+        </div>
+        <div id="warning" role="status" hidden></div>
+        <div id="messageList" tabindex="0"></div>
+        <div class="pager bar" id="messages"><button id="up" data-t="up"></button><span class="meta" id="range"></span><button id="down" data-t="down"></button></div>
+        <p id="note" data-t="note"></p>
+      </div>
+    </section>
+  </div>
+</main>
+<footer class="wrap bar">
+  <details><summary data-t="help"></summary><p data-t="scope"></p><p data-t="limits"></p><p data-t="safety"></p></details>
+  <a href="https://github.com/DamienHarry/chat-export-branch-reader" target="_blank" rel="noopener noreferrer" data-t="repo"></a>
+</footer>
+<noscript>请启用 JavaScript。 JavaScript is required to parse your files locally.</noscript>
+<script id="engine">
+"use strict";
+const LIMIT = {bytes:64*1024*1024,files:64,chats:20000,nodes:160000,chars:35000000};
+
+function extractMessage(m) {
+  if (!m || !["user","assistant"].includes(m.author?.role)) return null;
+  if (m.metadata?.is_visually_hidden_from_conversation || (m.recipient && m.recipient!=="all")) return null;
+  const content = m.content;
+  if (!content || !["text","multimodal_text"].includes(content.content_type)) return null;
+  const parts = Array.isArray(content.parts) ? content.parts : [];
+  const body = parts.filter(p => typeof p === "string").join("\n").replace(/\r\n?/g,"\n");
+  const omitted = parts.reduce((n,p)=>n+Number(typeof p!=="string"),0);
+  if (!body.trim() && !omitted) return null;
+  return {role:m.author.role, body, omitted};
+}
+
+function budget() { return {chats:0,nodes:0,chars:0}; }
+function parsePart(input,source=1,numbers=budget()) {
+  let data;
+  try {data=JSON.parse(input.replace(/^\uFEFF/,""));}
+  catch {throw Error("invalid");}
+  if (!Array.isArray(data)) {
+    if (data?.mapping) data=[data];
+    else if(Array.isArray(data?.conversations))data=data.conversations;
+    else throw Error("shape");
+  }
+  numbers.chats+=data.length;
+  if (numbers.chats>LIMIT.chats)throw Error("big");
+  const records=[]; let rejected=0;
+  for(let j=0;j<data.length;j++){
+    const c=data[j], map=c?.mapping;
+    if(!map || typeof map!=="object" || Array.isArray(map)){rejected++;continue;}
+    const keys=Object.keys(map);
+    numbers.nodes+=keys.length;
+    if (numbers.nodes>LIMIT.nodes)throw Error("big");
+    const nodes = new Map(), parents=new Set();
+    let bad=0, visible=0;
+    for (const key of keys) {
+      const n=map[key];
+      if(!n || typeof n!=="object" || Array.isArray(n) ||
+        (n.parent!=null && typeof n.parent!=="string")) {bad++;continue;}
+      const text=extractMessage(n.message);
+      if (text) {
+        if((numbers.chars+=text.body.length)>LIMIT.chars)throw Error("big");
+        visible++;
+      }
+      nodes.set(key,{id:key,parent:n.parent??null,text});
+      if(n.parent!=null)parents.add(n.parent);
+    }
+    if (!visible){rejected++;continue;}
+    // Index the nearest visible ancestor once per node. Do not duplicate a long shared path.
+    const nearest=new Map();
+    for(const key of nodes.keys()){
+      if (nearest.has(key))continue;
+      let cur=key, prev=null;
+      const todo=[], seen=new Set();
+      while(cur!==null && !nearest.has(cur)){
+        if(!nodes.has(cur)||seen.has(cur)){bad++;break;}
+        seen.add(cur);todo.push(cur);cur=nodes.get(cur).parent;
+      }
+      if(nearest.has(cur))prev=nearest.get(cur);
+      while(todo.length){
+        const id=todo.pop(); if(nodes.get(id).text)prev=id;
+        nearest.set(id,prev);
+      }
+    }
+    const selected=nearest.get(c.current_node)??null;
+    const tips=new Set();
+    if(selected!==null)tips.add(selected);
+    for(const key of nodes.keys())if(!parents.has(key) && nearest.get(key)!=null)tips.add(nearest.get(key));
+    if(!tips.size){rejected++;continue;}
+    const title=typeof c.title==="string" ? c.title.trim().slice(0,500) : "";
+    const date=Number.isFinite(c.update_time)?c.update_time:c.create_time;
+    const dateText=typeof date==="number" && date>0 && date<253402300800 ?
+      new Date(date*1000).toISOString().slice(0,10) : "";
+    records.push({source,number:j+1,title,dateText,visible,nodes,tips:[...tips],selected,bad});
+  }
+  return {records,rejected};
+}
+
+function trace(record,tip) {
+  const rows=[], seen=new Set();
+  let id=tip,incomplete=false;
+  while(id!==null) {
+    if(seen.has(id)||!record.nodes.has(id)){incomplete=true;break;}
+    const n=record.nodes.get(id);seen.add(id);
+    if(n.text)rows.push({id,...n.text});
+    id=n.parent;
+  }
+  rows.reverse();
+  return {rows,incomplete,omitted:rows.reduce((n,m)=>n+m.omitted,0)};
+}
+function sharedPrefix(a,b) {
+  let k=0;
+  while(k<Math.min(a.length,b.length) && a[k].id===b[k].id)k++;
+  return k;
+}
+function matching(record,phrase) {
+  const q=phrase.trim().toLowerCase();
+  if(!q || record.title.toLowerCase().includes(q))return {title:true,hit:null};
+  for(const v of record.nodes.values()){
+    if(v.text?.body.toLowerCase().includes(q))return {title:false,hit:v.id};
+  }
+  return null;
+}
+// Index one representative endpoint per matching ancestor in linear time, not a scan of every path.
+function findBranch(record,hit) {
+  if(hit===null)return 0;
+  const seen=new Set();
+  for(let idx=0;idx<record.tips.length;idx++){
+    let id=record.tips[idx];
+    while(id!==null&&!seen.has(id)&&record.nodes.has(id)) {
+      if(id===hit)return idx;
+      seen.add(id);id=record.nodes.get(id).parent;
+    }
+  }
+  return -1;
+}
+function fence(body) {
+  let size=3;
+  for(const m of body.matchAll(/\x60+/g)) size=Math.max(size,m[0].length+1);
+  const bar=String.fromCharCode(96).repeat(size);
+  return bar+"text\n"+body+"\n"+bar;
+}
+function transcript(record,branch,format,includeTitle=false) {
+  if(!Number.isInteger(branch)||branch<0||branch>=record.tips.length)throw Error("invalidBranch");
+  const {rows,omitted,incomplete}=trace(record,record.tips[branch]);
+  const md=format==="md";
+  const literal=md?fence:(text=>text);
+  const title=includeTitle&&record.title?literal(record.title)+"\n\n":"";
+  const out=[(md?"# ":"")+"Conversation transcript",title+"Path "+(branch+1)+" of "+record.tips.length+
+    " · "+rows.length+" messages · "+omitted+" non-text parts omitted"];
+  if(incomplete)out.push("Warning: this path has an unresolved or repeated parent.");
+  for (const row of rows) {
+    out.push((md?"## ":"")+(row.role==="user"?"User":"Assistant"));
+    if(row.body)out.push(literal(row.body));
+    if(row.omitted)out.push("["+row.omitted+" non-text parts omitted]");
+  }
+  return out.join("\n\n")+"\n";
+}
+function examples() {
+  const say=(parent,role,text)=>({parent,message:{author:{role},content:{content_type:"text",parts:[text]}}});
+  function book(title,node,pairs) {
+    return {title,current_node:node,mapping:Object.fromEntries(pairs)};
+  }
+  return [
+    book("Designing a night train map","route-b",[
+      ["start",{parent:null,message:null}],
+      ["question",say("start","user","How should the night train poster help a first-time rider?")],
+      ["ideas",say("question","assistant","Lead with the departure platform, mark overnight stops, and put the next morning’s arrival beside the city name.")],
+      ["option",say("ideas","user","Give me a short headline and an example itinerary.")],
+      ["route-a",say("option","assistant","Follow the coast after dark\n\nHarbor 21:30 → Lantern Bay 23:40 → Sea Cliffs 06:20\n\nMark the coastal stops in blue.")],
+      ["route-b",say("option","assistant","Wake up in the mountains\n\nOld Town 20:15 → Pine Valley 23:10 → Summit 07:05\n\nAdd a sunrise symbol beside the last stop.")]
+    ]),
+    book("雨后，怎样拍出水面的倒影？","m3",[
+      ["m1",say(null,"user","雨停了，路边有个小水洼。怎么拍出倒影？")],
+      ["m2",say("m1","assistant","把镜头放低。先等水面平静，再让墙上亮着的窗户落进倒影里。")],
+      ["m3",say("m2","user","我想试试路灯和一辆经过的自行车。")]
+    ]),
+    book("A tiny CSV example","done",[
+      ["root",say(null,"user","Show me a CSV row with a comma inside a field.")],
+      ["done",say("root","assistant",'Keep the field in quotes.\n\n'+String.fromCharCode(96).repeat(3)+'csv\nplace,notes\nPier,"bright, breezy"\n'+String.fromCharCode(96).repeat(3))]
+    ])
+  ];
+}
+</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const pageSource="<!doctype html>\n"+document.documentElement.outerHTML;
+let zh=/^zh/i.test(navigator.language);
+const labels={
+ privacy:["On-device only","仅在本机处理"], offline:["↓ Save app","↓ 离线版"],
+ hero:["Read your chat archive","阅读导出的对话"],intro:["Drop one or more extracted conversation JSON files. Search every branch and save the path you choose.","拖入一份或多份已解压的对话 JSON 文件，检索不同分支，单独保存选中的路径。"],
+ example:["Try example","载入示例"], clear:["Clear","清空"], load:["Open JSON files","选择 JSON 文件"],
+ library:["Conversations","对话列表"],sample:["EXAMPLE","示例"],query:["Search across branches…","跨分支搜索…"],withTitle:["Include title","包含标题"],md:["↓ Markdown","↓ Markdown"],txt:["↓ Text","↓ 纯文本"],
+ path:["Reading path","阅读路径"],prev:["Previous path","上一分支"],next:["Next path","下一分支"],older:["Previous results","上一页结果"],newer:["Next results","下一页结果"],
+ up:["Earlier messages","较早消息"],down:["Later messages","较晚消息"],
+ note:["Only visible user and assistant text on this path is exported. Files may still contain private information. Review before sharing.","只导出当前路径中可见的用户和助手文本。导出的内容仍可能含隐私信息，分享前请检查。"],
+ help:["Which exports work? How is privacy handled?","支持哪些格式？如何处理隐私？"],
+ scope:["Use extracted JSON with a conversation mapping, including split conversations-*.json files. Select the files together. Each load replaces the previous set. Files remain separate, even for duplicate conversations. Unreadable records are counted. If the export lacks a current node, choose a path manually.","选择解压后包含 mapping 的对话 JSON 文件。分卷 conversations-*.json 请一次多选。每次载入会替换先前的集合，不合并或去重。无法读取的记录会单独计数。导出数据若没有当前节点，请自行选择路径。"],
+ limits:["Limits per import: 64 files, 64 MiB total, 20,000 conversations, 160,000 nodes and 35 million visible text code units. ZIP, HTML and attachment contents are unsupported. Some export formats may differ. This independent viewer is not affiliated with OpenAI.","每次最多 64 个文件，合计 64 MiB、2 万个对话、16 万个节点、3500 万个可见文本字符单元。不支持 ZIP、HTML 或附件内容。导出格式可能不同。这是独立工具，与 OpenAI 无隶属关系。"],
+ safety:["The app makes no data requests. Imported content stays in memory and is shown as text. The offline copy includes only the app and sample data. For sensitive archives, open the downloaded HTML in a trusted offline browser. Markdown export uses literal fenced blocks. No automatic redaction.","应用不请求外部数据。导入内容保留在内存中，按纯文本显示。离线版只含应用与示例。敏感记录建议用可信浏览器离线打开。Markdown 正文存为字面文本块，不自动脱敏。"],
+ repo:["Code & feedback ↗","源码与反馈 ↗"], untitled:["Untitled conversation","未命名对话"],empty:["Choose extracted conversation JSON files to begin.","选择已解压的对话 JSON 文件。"],
+ none:["No matching conversations.","没有匹配的对话。"],user:["You","用户"],assistant:["Assistant","助手"],current:["Current","当前"],other:["Alternate","备选"],unmarked:["Path","路径"],
+ hit:["Search hit","搜索命中"], more:["Show full message","展开全文"],less:["Collapse","收起"],
+ invalid:["Invalid JSON. Extract your files first.","JSON 无效，请先解压。"],shape:["Expected conversation JSON with a mapping.","请选择包含 mapping 的对话 JSON 文件。"],noData:["No readable chat messages found.","未找到可读对话。"],encoding:["Unable to read as UTF-8.","无法以 UTF-8 读取。"],
+ big:["Import limits exceeded. Choose fewer files or smaller parts.","超过导入限制，请减少文件数量或使用更小的分卷。"],reading:["Reading on your device…","正在本机读取…"],
+ fallback:["Current branch unavailable. Check the selected path.","缺少当前分支信息，请确认所选路径。"],broken:["Incomplete or cyclic parent links. Review the available messages.","上级节点缺失或循环，请核对现有消息。"],
+ hitGone:["This match is outside the displayed path.","搜索结果在其他路径上。"],omitted:["non-text parts omitted","个非文本部分已省略"],artificial:["Synthetic sample","合成示例"]
+};
+const t=k=>labels[k][zh?1:0];
+function el(tag,cls,text){
+  const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;
+}
+function download(data,type,filename){
+  const href=URL.createObjectURL(new Blob([data],{type}));
+  const link=el("a");link.href=href;link.download=filename;document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(href),30000);
+}
+let all=[], results=[], skipped=0, demo=false, serial=0, chat=0, branch=0, start=0, pathRows=[], hitIndex=-1;
+const perPage=40, perView=30;
+function status(text){
+  $("status").textContent=text;$("status").hidden=!text;
+}
+function translate(){
+  document.documentElement.lang=zh?"zh":"en";$("lang").textContent=zh?"English":"中文";
+  document.querySelectorAll("[data-t]").forEach(node=>{node.textContent=t(node.dataset.t);});
+  for(const key of ["query","prev","next","older","newer","path"]){
+    $(key).setAttribute("aria-label",t(key));$(key).title=t(key);
+  }
+  $("query").placeholder=t("query");
+}
+function reset(records,example=false,rejected=0) {
+  serial++;all=records;skipped=rejected;demo=example;
+  $("query").value="";$("withTitle").checked=false;
+  $("sample").hidden=!demo;status("");query();
+}
+function sample() {reset(parsePart(JSON.stringify(examples())).records,true);}
+async function loadFiles(input) {
+  const files=Array.from(input);if(!files.length)return;
+  const run=++serial;let ordinal=0;status(t("reading"));
+  try{
+    if(files.length>LIMIT.files||files.reduce((n,f)=>n+f.size,0)>LIMIT.bytes)throw Error("big");
+    const list=[],numbers=budget();let rejected=0;
+    for(const file of files){
+      ordinal++;
+      const s=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+      if(serial!==run)return;
+      const part=parsePart(s,ordinal,numbers);
+      list.push(...part.records);rejected+=part.rejected;
+    }
+    if(!list.length)throw Error("noData");
+    reset(list,false,rejected);
+  }catch(err){
+    if(run!==serial)return;
+    const reason=Object.hasOwn(labels,err.message)?t(err.message):t("encoding");
+    status((ordinal?"#"+ordinal+" · ":"")+reason+(all.length?(zh?" 已保留先前内容。":" Previous view retained."):""));
+  }
+}
+function query(){
+  const q=$("query").value;
+  results=[];
+  for(const record of all){
+    const m=matching(record,q);
+    if(m)results.push({record,hit:m.hit});
+  }
+  chat=0;branch=0;start=0;drawBookList();showBook(0);
+}
+function drawBookList(){
+  const base=Math.floor(chat/perPage)*perPage;
+  const count=results.length;
+  $("count").textContent=(zh?"匹配 ":"Showing ")+count+" / "+all.length+(skipped?(zh?" · 跳过 ":" · Skipped ")+skipped:"");
+  $("books").hidden=count<=perPage;$("older").disabled=!base;$("newer").disabled=base+perPage>=count;
+  $("bookPage").textContent=(base+1)+"–"+Math.min(base+perPage,count);
+  const frag=document.createDocumentFragment();
+  for(let i=base;i<Math.min(base+perPage,count);i++) {
+    const rec=results[i].record;
+    const button=el("button","entry");
+    button.append(el("strong",null,rec.title||t("untitled")));
+    const howmany=zh?rec.tips.length+" 条路径":rec.tips.length+(rec.tips.length===1?" path":" paths");
+    const place=demo?t("artificial"):(zh?"文件 ":"File ")+rec.source+" · #"+rec.number;
+    button.append(el("small",null,[howmany,rec.dateText||place].join("  ·  ")));
+    if(results[i].hit!==null)button.append(el("small","where",t("hit")));
+    button.onclick=()=>showBook(i);frag.append(button);
+  }
+  $("history").replaceChildren(frag);
+}
+function showBook(index,keep=false){
+  if(!results.length) {
+    $("reading").hidden=true;$("empty").hidden=false;
+    $("empty").textContent=t(all.length?"none":"empty");
+    pathRows=[];$("path").replaceChildren();$("messageList").replaceChildren();$("title").textContent="";
+    $("about").textContent=$("pathTag").textContent=$("warning").textContent="";$("strip").replaceChildren();
+    return;
+  }
+  $("reading").hidden=false;$("empty").hidden=true;
+  const pageChanged=Math.floor(index/perPage)!==Math.floor(chat/perPage);
+  chat=index;
+  if(pageChanged){drawBookList();$("history").scrollTop=$("history").scrollLeft=0;}
+  $("history").querySelector("[aria-current]")?.removeAttribute("aria-current");
+  $("history").children[index%perPage].setAttribute("aria-current","true");
+  const {record:r,hit}=results[index];
+  $("title").textContent=r.title||t("untitled");
+  const origin=demo?t("artificial"):(zh?"文件 ":"File ")+r.source+" · #"+r.number;
+  $("about").textContent=[origin,r.dateText,zh?r.visible+" 个可见节点":r.visible+" visible nodes"].filter(Boolean).join("   ·   ");
+  if(!keep)branch=Math.max(0,findBranch(r,hit));
+  drawPath(keep);
+}
+function drawPath(keep=false) {
+  const {record:r,hit}=results[chat];
+  const count=r.tips.length;
+  const first=Math.max(0,Math.min(branch-40,count-80));
+  const frag=document.createDocumentFragment();
+  for(let i=first;i<Math.min(count,first+80);i++){
+    const tip=r.tips[i],body=r.nodes.get(tip).text.body;
+    const label=r.selected===null?t("unmarked"):tip===r.selected?t("current"):t("other");
+    const opt=el("option",null,label+" "+(i+1)+"/"+count+" · "+body.slice(0,52).replace(/\s+/g," "));
+    opt.value=String(i);frag.append(opt);
+  }
+  $("path").replaceChildren(frag);$("path").value=String(branch);
+  $("prev").disabled=!branch;$("next").disabled=branch+1>=count;
+  const current=trace(r,r.tips[branch]);
+  pathRows=current.rows;
+  const head=branch ? trace(r,r.tips[0]).rows : [];
+  const common=sharedPrefix(head,pathRows);
+  const suffix=branch ? (zh?" · 与路径 1 共享前 "+common+" 条":" · "+common+" shared with path 1") : "";
+  $("pathTag").textContent=(zh?pathRows.length+" 条消息":pathRows.length+" messages")+suffix;
+  const strip=el("span","strip");
+  for(let i=0;i<Math.min(48,pathRows.length);i++){
+    const p=Math.floor(i*pathRows.length/Math.min(48,pathRows.length));
+    strip.append(el("span","tick "+(p<common?"shared":pathRows[p].role)));
+  }
+  $("strip").replaceChildren(strip);
+  hitIndex=pathRows.findIndex(m=>m.id===hit);
+  const warnings=[];
+  if(r.selected===null)warnings.push(t("fallback"));
+  if(current.incomplete||r.bad)warnings.push(t("broken"));
+  if(hit!==null && hitIndex<0)warnings.push(t("hitGone"));
+  $("warning").textContent=warnings.join(" ");$("warning").hidden=!warnings.length;
+  if(!keep)start=Math.floor(Math.max(0,hitIndex>=0?hitIndex:common-1)/perView)*perView;
+  drawMessages();
+}
+function drawMessages() {
+  const end=Math.min(start+perView,pathRows.length),frag=document.createDocumentFragment();
+  const term=$("query").value.trim().toLowerCase();
+  for(let j=start;j<end;j++){
+    const m=pathRows[j];
+    const item=el("article","message "+m.role+(j===hitIndex?" jump":""));
+    const avatar=el("span","avatar",m.role==="user"?"U":"A");
+    avatar.setAttribute("aria-hidden","true");
+    const content=el("div"),head=el("h3","role",t(m.role));
+    head.append(el("small",null,"#"+(j+1)));
+    const body=el("div","msg");
+    const draw=(long=false)=>{
+      const text=m.body,hit=term?text.toLowerCase().indexOf(term):-1;
+      const clip=text.length>6500&&!long;
+      const left=clip&&hit>6000 ? Math.min(hit-1200,text.length-6500) : 0;
+      const right=clip?left+6500:text.length;
+      const preview=(left?"…":"")+text.slice(left,right)+(right<text.length?"…":"");
+      const pos=term?preview.toLowerCase().indexOf(term):-1;
+      body.replaceChildren();
+      if(pos<0)body.textContent=preview;
+      else body.append(preview.slice(0,pos),el("mark",null,preview.slice(pos,pos+term.length)),preview.slice(pos+term.length));
+      if(text.length>6500){
+        const expand=el("button","plain",t(long?"less":"more"));
+        expand.onclick=()=>draw(!long);body.append(expand);
+      }
+    };
+    draw();content.append(head,body);
+    if(m.omitted)content.append(el("div","meta",m.omitted+" "+t("omitted")));
+    item.append(avatar,content);frag.append(item);
+  }
+  $("messageList").replaceChildren(frag);
+  $("messages").hidden=pathRows.length<=perView;
+  $("range").textContent=(start+1)+"–"+end+" / "+pathRows.length;
+  $("up").disabled=!start;$("down").disabled=end>=pathRows.length;
+  const hit=$("messageList").querySelector(".jump");
+  $("messageList").scrollTop=hit?Math.max(0,hit.offsetTop-$("messageList").offsetTop-15):0;
+}
+$("lang").onclick=()=>{zh=!zh;translate();drawBookList();showBook(chat,true);};
+$("example").onclick=sample;
+$("clear").onclick=()=>reset([]);
+$("load").onclick=()=>$("files").click();
+$("files").onchange=()=>{loadFiles($("files").files);$("files").value="";};
+$("path").onchange=()=>{branch=Number($("path").value);drawPath();};
+$("next").onclick=()=>{branch++;drawPath();};
+$("prev").onclick=()=>{branch--;drawPath();};
+$("older").onclick=()=>showBook((Math.floor(chat/perPage)-1)*perPage);
+$("newer").onclick=()=>showBook((Math.floor(chat/perPage)+1)*perPage);
+$("up").onclick=()=>{start-=perView;drawMessages();};
+$("down").onclick=()=>{start+=perView;drawMessages();};
+$("offline").onclick=()=>download(pageSource,"text/html;charset=utf-8","chat-export-branch-reader.html");
+for (const fmt of ["md","txt"]) $(fmt).onclick=()=>{
+  if(!results[chat])return;
+  const doc=transcript(results[chat].record,branch,fmt,$("withTitle").checked);
+  download(doc,fmt==="md"?"text/markdown;charset=utf-8":"text/plain;charset=utf-8","conversation-path-"+(branch+1)+"."+fmt);
+};
+let debounce;
+$("query").oninput=()=>{clearTimeout(debounce);debounce=setTimeout(query,140);};
+document.addEventListener("dragover",e=>{
+  if(e.dataTransfer.types.includes("Files")){e.preventDefault();document.body.classList.add("hot");}
+});
+document.addEventListener("dragleave",e=>{if(!e.relatedTarget)document.body.classList.remove("hot");});
+document.addEventListener("drop",e=>{
+  document.body.classList.remove("hot");
+  if(e.dataTransfer.files.length){e.preventDefault();loadFiles(e.dataTransfer.files);}
+});
+translate();
+sample();
+</script>
+</body>
+</html>
