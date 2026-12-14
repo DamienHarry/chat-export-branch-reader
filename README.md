@@ -2,7 +2,11 @@
 
 **Find an answer you remember, even if it was on a different branch.** Open one or more ChatGPT export JSON files, search visible messages and save a single conversation path as Markdown or plain text.
 
-[**Try the interactive example**](https://damienharry.github.io/chat-export-branch-reader/) · [Download the offline ZIP](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip) · [中文说明](#中文说明) · [Issues](https://github.com/DamienHarry/chat-export-branch-reader/issues)
+[**Try the interactive example**](https://damienharry.github.io/chat-export-branch-reader/) · [**Download HTML**](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html) · [Source ZIP](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/tags/v1.0.0.zip) · [中文说明](#中文说明) · [Issues](https://github.com/DamienHarry/chat-export-branch-reader/issues)
+
+[![Three messages lead to two possible routes. Searching for Lantern Bay finds the alternate coastal answer.](example.svg)](https://damienharry.github.io/chat-export-branch-reader/)
+
+**Offline use** — Open the downloaded HTML in a browser. The [v1.0.0 release](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.0.0) includes the license and [SHA-256 checksum](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/SHA256SUMS.txt).
 
 ## Find the alternate answer in 30 seconds
 
@@ -38,9 +42,11 @@ Imported messages are shown as text. Markdown export wraps message bodies in lit
 
 ## 中文说明
 
+[下载单文件离线版](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html)后，用浏览器直接打开。也可以先用内置示例试用。
+
 在本机搜索 ChatGPT 导出的对话。即使改写问题或重新生成回答后出现多个分支，也能单独阅读和保存其中一条路径。
 
-1. [在线试用](https://damienharry.github.io/chat-export-branch-reader/)或[下载 ZIP](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip)，解压后打开 `index.html`。示例中搜索 `Lantern Bay`，可以找到第 2 条路径的海岸路线。
+1. [在线试用](https://damienharry.github.io/chat-export-branch-reader/)或[下载 ZIP](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/tags/v1.0.0.zip)，解压后打开 `index.html`。示例中搜索 `Lantern Bay`，可以找到第 2 条路径的海岸路线。
 2. 处理自己的记录时，先解压原始归档，一次选中所有包含 `mapping` 的对话 JSON 分卷。每次成功导入会替换上次内容，不会自动去重。
 3. 搜索标题或消息，核对路径和缺失提示，再导出 Markdown 或纯文本。导出包含该路径上的全部可读消息，默认不含标题。附件、工具调用及部分特殊格式会被略过。
 4. 敏感资料建议离线处理。导出不会自动脱敏，请在分享前核对全文。请勿把真实对话或原始归档贴到公开的 Issue 里。
@@ -52,3 +58,5 @@ Use Node.js 18 or later and run `node --test test.cjs` from the project folder. 
 When reporting a bug, describe the browser, expected path and actual result. Use **invented text and IDs** in a minimal example. Add a regression test for changes to matching or export.
 
 [MIT license](LICENSE) · Independent project, unaffiliated with OpenAI.
+
+[Automated tests](https://github.com/DamienHarry/chat-export-branch-reader/actions/workflows/verify.yml) · [Browse more tools by task](https://damienharry.github.io/DamienHarry/tools.html)
