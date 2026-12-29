@@ -2,9 +2,9 @@ name: Verify and package
 on:
   push:
     branches: [main]
-    paths: [index.html, test.cjs, .github/workflows/verify.yml]
+    paths: [index.html, test.cjs, examples/branch-reader-example.zip, .github/workflows/verify.yml]
   pull_request:
-    paths: [index.html, test.cjs, .github/workflows/verify.yml]
+    paths: [index.html, test.cjs, examples/branch-reader-example.zip, .github/workflows/verify.yml]
   workflow_dispatch:
     inputs:
       tag:

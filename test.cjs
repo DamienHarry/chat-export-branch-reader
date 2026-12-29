@@ -165,3 +165,189 @@ test("comparing 250 generated path pairs preserves each full export path",()=>{
     assert.deepEqual([...common,...view.right],right);
   }
 });
+// Exercise the exact ZIP code included in the single HTML document.
+// Node versions without a raw Deflate stream use the equivalent built-in adapter.
+const {Blob}=require("node:buffer");
+const {ReadableStream}=require("node:stream/web");
+const {Duplex}=require("node:stream");
+const {createInflateRaw}=require("node:zlib");
+const archiveSource=html.split('<script id="zip">')[1].split('</script>')[0];
+class RawStream {
+  constructor(kind){
+    assert.equal(kind,"deflate-raw");
+    return Duplex.toWeb(createInflateRaw());
+  }
+}
+const zip=vm.runInNewContext(core+"\n"+archiveSource+"\n;ChatArchive",{
+  TextDecoder,TextEncoder,Blob,Uint8Array,DecompressionStream:RawStream,setTimeout
+});
+const sample=Buffer.from(html.split('id="sampleZip">')[1].split("</script>")[0],"base64");
+function storeZip(entries,{comment="",offset=0,wide=false}={}){
+  const data=[],directory=[];
+  let p=offset,n=0;
+  for(const [name,text] of entries){
+    let crc=0xffffffff;
+    const label=Buffer.from(name),raw=Buffer.from(text);
+    for(const byte of raw){
+      crc^=byte;
+      for(let k=0;k<8;k++)crc=crc&1?(crc>>>1)^0xedb88320:crc>>>1;
+    }
+    const h=Buffer.alloc(30);
+    h.writeUInt32LE(0x04034b50);h.writeUInt16LE(wide?45:20,4);
+    h.writeUInt32LE((crc^0xffffffff)>>>0,14);
+    h.writeUInt32LE(raw.length,18);h.writeUInt32LE(raw.length,22);h.writeUInt16LE(label.length,26);
+    const d=Buffer.alloc(46),extra=Buffer.alloc(wide?12:0);
+    d.writeUInt32LE(0x02014b50);h.copy(d,6,4,30);
+    d.writeUInt32LE(wide?0xffffffff:p,42);d.writeUInt16LE(extra.length,30);
+    if(wide){extra.writeUInt16LE(1);extra.writeUInt16LE(8,2);extra.writeBigUInt64LE(BigInt(p),4);}
+    data.push(h,label,raw);directory.push(d,label,extra);
+    p+=h.length+label.length+raw.length;n+=d.length+label.length+extra.length;
+  }
+  const tail=Buffer.alloc(22);
+  tail.writeUInt32LE(0x06054b50);
+  tail.writeUInt16LE(wide?65535:entries.length,8);tail.writeUInt16LE(wide?65535:entries.length,10);
+  tail.writeUInt32LE(n,12);tail.writeUInt32LE(wide?0xffffffff:p,16);
+  tail.writeUInt16LE(Buffer.byteLength(comment),20);
+  if(wide){
+    const end=Buffer.alloc(56),locator=Buffer.alloc(20);
+    end.writeUInt32LE(0x06064b50);end.writeUInt32LE(44,4);
+    end.writeUInt32LE(entries.length,24);end.writeUInt32LE(entries.length,32);
+    end.writeUInt32LE(n,40);end.writeBigUInt64LE(BigInt(p),48);
+    locator.writeUInt32LE(0x07064b50);locator.writeBigUInt64LE(BigInt(p+n),8);locator.writeUInt32LE(1,16);
+    directory.push(end,locator);
+  }
+  return Buffer.concat([...data,...directory,tail,Buffer.from(comment)]);
+}
+const one=JSON.stringify([examples()[0]]);
+const asText=t=>zip.loose([new Blob([t])]);
+test("downloadable archive matches all three examples and skips unrelated entries",async()=>{
+  assert.deepEqual(sample,fs.readFileSync(path.join(__dirname,"examples","branch-reader-example.zip")));
+  const bundle=await zip.inspect(new Blob([sample]));
+  assert.equal(bundle.other,1);
+  assert.deepEqual(Array.from(bundle.files,f=>f.name),["conversations-000.json","conversations-001.json"]);
+  const result=await zip.collect(bundle.files);
+  const plain=parsePart(JSON.stringify(examples()));
+  assert.deepEqual(Array.from(result.records,r=>r.title),Array.from(plain.records,r=>r.title));
+  const found=await zip.collect(bundle.files,"Lantern Bay");
+  assert.equal(found.scanned,3);assert.equal(found.records.length,1);
+  const record=found.records[0];
+  const branch=findBranch(record,matching(record,"Lantern Bay").hit);
+  assert.equal(branch,1);
+  assert.equal(transcript(record,branch,"md"),transcript(plain.records[0],branch,"md"));
+});
+test("only selected ZIP member bytes are requested, numeric parts sort correctly and source positions survive",async()=>{
+  const skip="MUST_NOT_READ";
+  const data=storeZip([["image.bin",skip],["bundle/conversations-10.json",one],
+    ["bundle/conversations-2.json",skip],["bundle/user.json",skip]]);
+  const spans=[];
+  const file={size:data.length,slice:(a,b)=>{
+    spans.push([a,b]);return new Blob([data.subarray(a,b)]);
+  }};
+  const bundle=await zip.inspect(file);
+  assert.equal(bundle.files[0].name,"conversations-2.json");
+  const result=await zip.collect([bundle.files[1]]);
+  assert.equal(result.records[0].source,2);
+  let i=data.indexOf(skip);
+  while(i>=0){
+    assert.ok(spans.every(([a,b])=>b<=i || a>=i+skip.length));
+    i=data.indexOf(skip,i+1);
+  }
+});
+test("ZIP comments and ZIP64 offsets above four GiB work without a full-file read",async()=>{
+  for(const wide of [false,true]){
+    const offset=wide?5*1024**3:0;
+    const raw=storeZip([["conversations.json",one]],{comment:"stored ✓",wide,offset});
+    const file={size:raw.length+offset,slice:(start,stop)=>{
+      assert.ok(stop-start<=65557);
+      const leading=Math.max(0,offset-start);
+      return new Blob([Buffer.alloc(leading),raw.subarray(Math.max(0,start-offset),stop-offset)]);
+    }};
+    const bundle=await zip.inspect(file);
+    const result=await zip.collect(bundle.files,"coast");
+    assert.equal(result.records[0].number,1);
+  }
+});
+test("no false matches for unrelated JSON, duplicate names or mixed exports",async()=>{
+  const inspect=names=>zip.inspect(new Blob([storeZip(names.map(k=>[k,one]))]));
+  await assert.rejects(inspect(["messages.json","user.json","conversations.json.txt","__MACOSX/conversations.json"]),/zipEmpty/);
+  await assert.rejects(inspect(["conversations.json","CONVERSATIONS.JSON"]),/zipMany/);
+  await assert.rejects(inspect(["a/conversations-001.json","b/conversations-002.json"]),/zipMany/);
+  assert.equal((await inspect(["folder/conversations_02.json"])).files.length,1);
+});
+test("truncation, inconsistent directory lengths and corrupt selected bytes cannot become an import",async()=>{
+  const data=storeZip([["conversations.json",one]]);
+  await assert.rejects(zip.inspect(new Blob([data.subarray(0,-1)])),/zipBad/);
+  const bad=Buffer.from(data);bad[bad.indexOf("Lantern Bay")]=74;
+  await assert.rejects(zip.collect((await zip.inspect(new Blob([bad]))).files),/zipBad/);
+  const entry=asText(one)[0];
+  await assert.rejects(zip.collect([{...entry,size:entry.size-1}]),/zipBad/);
+  await assert.rejects(zip.collect([{...entry,size:entry.size+1}]),/zipBad/);
+});
+test("selected size limits and cancellation apply before committing any result",async()=>{
+  assert.equal(zip.choice([],"").error,"zipPick");
+  assert.equal(zip.choice([{size:64*1024*1024}],"").error,"");
+  assert.equal(zip.choice([{size:64*1024*1024+1}],"  ").error,"zipFilter");
+  assert.equal(zip.choice([{size:512*1024*1024}],"some").error,"");
+  assert.equal(zip.choice([{size:512*1024*1024+1}],"some").error,"zipLimit");
+  assert.equal(zip.choice(Array(65).fill({size:1}),"some").error,"zipLimit");
+  await assert.rejects(zip.collect(asText(one),"",()=>{},()=>false),/zipCanceled/);
+  await assert.rejects(zip.collect(asText(one),"no_such_string"),/zipNone/);
+});
+
+test("filtered imports preserve Unicode, branch matches, original record numbers and rejected rows across byte splits",async()=>{
+  const doc={title:"Winter",current_node:"now",mapping:{
+    parent:msg(null,"user","q"),
+    now:msg("parent","assistant","ordinary"),
+    other:msg("parent","assistant",'braces },] quoted "🪷" slash \\ / 雪山 ❄'),
+    skip:msg("other","tool","private tool response")}};
+  const content="\ufeff\n "+JSON.stringify([null,examples()[1],doc,doc],null,1)+" \n";
+  const bytes=Buffer.from(content);
+  for(const width of [1,2,3,9,11,17,29,101,1024,5000]){
+    const entry={size:bytes.length,source:31,stream:()=>new ReadableStream({
+      start(controller){
+        for(let i=0;i<bytes.length;i+=width)controller.enqueue(bytes.subarray(i,i+width));
+        controller.close();
+      }
+    })};
+    const seen=[];
+    const result=await zip.collect([entry]," 雪山 ❄ ",p=>seen.push(p));
+    assert.deepEqual(Array.from(result.records,r=>[r.number,r.source]),[[3,31],[4,31]]);
+    assert.equal(result.scanned,4);assert.equal(result.rejected,1);
+    assert.equal(seen.at(-1).processed,bytes.length);
+    assert.equal(seen.at(-1).kept,2);
+    const r=result.records[0];
+    assert.equal(findBranch(r,matching(r,"🪷").hit),1);
+    assert.equal(matching(r,"private tool response"),null);
+  }
+  for(const obj of [doc,{conversations:[doc]}]){
+    const out=await zip.collect(asText(JSON.stringify(obj)),"winter");
+    assert.equal(out.records.length,1);
+    assert.equal(out.records[0].tips[0],"now");
+  }
+});
+test("an interrupted or malformed filtered stream never returns a partial library",async()=>{
+  for(const bad of [one+",[]",one.slice(0,-1),one.replace(/]$/,",]"),"[,"+one.slice(1),"["+one.slice(0,-2)+"]","[]]"]){
+    await assert.rejects(zip.collect(asText(bad),"coast"),/invalid/);
+  }
+  let live=true;
+  await assert.rejects(zip.collect(asText(one),"coast",p=>{if(p.processed)live=false;},()=>live),/zipCanceled/);
+  const nonUtf=Buffer.concat([Buffer.from(one.slice(0,-1)),Buffer.from([255,93])]);
+  await assert.rejects(zip.collect(zip.loose([new Blob([nonUtf])]),"coast"));
+});
+test("300 generated arrays yield identical JSON at arbitrary string and escape boundaries",()=>{
+  let seed=97013;
+  function random(max){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed%max;}
+  const bag=['\n','},{"','\u000b','\\','"}\\\n',' [ ] ','雪山','📦',null,1,false,{},[]];
+  for(let round=0;round<300;round++){
+    const arr=Array.from({length:random(19)},()=>({body:Array.from({length:random(12)},()=>bag[random(bag.length)])}));
+    const raw="  \n"+JSON.stringify(arr,null,random(3))+"   ";
+    const found=[],reader=zip.arrayReader(text=>found.push(JSON.parse(text)));
+    for(let pos=0;pos<raw.length;){
+      const end=pos+1+random(43);
+      reader.push(raw.slice(pos,end));
+      pos=end;
+    }
+    reader.finish();
+    assert.deepEqual(found,arr);
+  }
+});

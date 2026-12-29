@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Search ChatGPT conversation export JSON files offline. Compare two branches at their first different message and download one path as literal Markdown or plain text.">
+<meta name="description" content="Search a ChatGPT ZIP or conversation JSON locally, including split files. Compare two branches at their first different message and download one path as literal Markdown or plain text.">
 <title>Branch Reader · Offline chat export viewer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect fill='%235e438e' width='48' height='48' rx='13'/%3E%3Cpath fill='none' stroke='white' stroke-width='3' d='M14 11v26m0-7C14 17 34 27 34 12'/%3E%3Cg fill='%23f0ce73'%3E%3Ccircle cx='14' cy='11' r='5'/%3E%3Ccircle cx='34' cy='11' r='5'/%3E%3Ccircle cx='14' cy='37' r='5'/%3E%3C/g%3E%3C/svg%3E">
 <style>
@@ -91,6 +91,33 @@ html[lang=zh] h1,html[lang=zh] #title{letter-spacing:0}
 #splitPager{padding-inline:0}
 @media(max-width:1000px){#comparison{padding:13px}#swap{font-size:13px}}
 @media(max-width:660px){.split{grid-template-columns:1fr}#comparison .group{flex-basis:100%}.lane .chat{max-height:355px}#splitPager .meta{order:-1;width:100%}}
+.head .tryZip{font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:1px 4px;min-height:27px}
+#selectionNote{padding:10px 14px;border-radius:10px;border:1px solid #ded4ec;background:#f6f1fd;margin-bottom:14px;font-size:14px;color:#513378}
+#archive{width:min(94vw,600px);max-height:91vh;border-radius:18px;border:1px solid var(--line);color:var(--ink);background:var(--paper);padding:23px 25px;box-shadow:0 24px 70px #2e1d4940}
+#archive::backdrop{background:#22193163;backdrop-filter:blur(3px)}
+#archive h2{font-size:21px;letter-spacing:-.4px}
+#archive h3,.phraseLabel{font-size:15px;font-weight:650}
+.archiveIcon{background:var(--lav);color:var(--purple);border-radius:10px;display:grid;place-items:center;width:39px;height:39px}
+#archiveSub{font-size:14px;margin:12px 0;color:var(--muted)}
+#demoHelp{background:#f7f2fe;border-radius:10px;padding:9px 11px}
+#demoHelp button{font-size:13px;min-height:33px;padding:6px 9px}
+#pickAll{min-height:33px;font-size:13px}
+.partLabel{margin:11px 0 5px}
+#parts{overflow:auto;max-height:clamp(110px,25vh,235px);border-radius:11px;border:1px solid var(--line)}
+#parts label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 14px;background:#fff}
+#parts label+label{border-top:1px solid var(--line)}
+#parts label:hover{background:var(--lav)}
+#parts input{width:18px;height:18px;margin:0}
+#parts b{overflow-wrap:anywhere;font:550 14px/1.45 var(--mono)}
+#parts .meta{white-space:nowrap;font-variant-numeric:tabular-nums}
+.phraseLabel{display:block;margin:18px 0 8px}
+#phrase{display:block;width:100%;font-size:16px;padding:9px 12px}
+#phraseNote{margin:7px 0 17px}
+#archive .archiveBottom{padding:15px 0 0;border-top:1px solid var(--line)}
+#archive progress{display:block;width:100%;height:10px;accent-color:var(--purple);margin:16px 0 6px}
+#failure{font-size:14px;color:#813b17;background:#fff2db;border-radius:9px;padding:10px;margin:12px 0 0}
+@media(max-width:560px){#archive{padding:17px}#archive h2{font-size:18px}#cancelRead{padding:6px 8px}.archiveIcon{width:31px;height:31px}#parts label{padding:11px 9px;gap:7px}#parts b{font-size:12px}#parts .meta{font-size:12px}.archiveBottom button{width:100%}#demoHelp{gap:5px;padding:8px}}
+@media(max-width:355px){.archiveIcon{display:none}#parts label{grid-template-columns:auto 1fr}#parts .meta{grid-column:2}}
 </style>
 </head>
 <body>
@@ -102,13 +129,14 @@ html[lang=zh] h1,html[lang=zh] #title{letter-spacing:0}
 </header>
 <main class="wrap">
   <section class="bar head">
-    <div><h1 data-t="hero"></h1><p data-t="intro"></p></div>
+    <div><h1 data-t="hero"></h1><p><span data-t="intro"></span> <button class="plain tryZip" id="tryZip" data-t="tryZip"></button></p></div>
     <div class="group"><button class="plain" id="example" data-t="example"></button><button id="clear" data-t="clear"></button>
-      <input type="file" multiple accept=".json,application/json" id="files" hidden>
+      <input type="file" multiple accept=".zip,.json,application/zip,application/json" id="files" hidden>
       <button class="primary" id="load" data-t="load"></button>
     </div>
   </section>
   <div id="status" role="alert" hidden></div>
+  <p id="selectionNote" role="status" hidden></p>
   <div class="frame">
     <aside>
       <div class="search">
@@ -168,6 +196,22 @@ html[lang=zh] h1,html[lang=zh] #title{letter-spacing:0}
   <details><summary data-t="help"></summary><p data-t="scope"></p><p data-t="limits"></p><p data-t="safety"></p></details>
   <a href="https://github.com/DamienHarry/chat-export-branch-reader" target="_blank" rel="noopener noreferrer" data-t="repo"></a>
 </footer>
+<dialog id="archive" aria-labelledby="archiveTitle" aria-describedby="archiveSub">
+  <div class="bar">
+    <div class="group"><span class="archiveIcon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65" fill="none"><rect x="3" y="4" width="18" height="4" rx="1.5"/><path d="M5 8v11h14V8M9 12h6"/></svg></span><h2 id="archiveTitle" data-t="archiveTitle"></h2></div>
+    <button class="plain" id="cancelRead" data-t="cancelRead"></button>
+  </div>
+  <p id="archiveSub"></p>
+  <div id="demoHelp" class="bar" hidden><button id="tryPhrase" data-t="tryPhrase"></button><button id="saveZip" class="plain" data-t="saveZip"></button></div>
+  <div class="bar partLabel"><h3 data-t="parts"></h3><button class="plain" id="pickAll"></button></div>
+  <div id="parts" role="group"></div>
+  <label for="phrase" class="phraseLabel" data-t="phraseLabel"></label>
+  <input type="search" id="phrase" maxlength="200" autocomplete="off" spellcheck="false" aria-describedby="phraseNote">
+  <p class="meta" id="phraseNote" data-t="phraseNote"></p>
+  <div class="bar archiveBottom"><span id="size" class="meta" role="status"></span><button class="primary" id="importChecked"></button></div>
+  <div id="meter" hidden><progress id="progress" max="1"></progress><div id="progressText" class="meta" role="status"></div></div>
+  <p id="failure" role="alert" hidden></p>
+</dialog>
 <noscript>请启用 JavaScript。 JavaScript is required to parse your files locally.</noscript>
 <script id="engine">
 "use strict";
@@ -346,15 +390,314 @@ function examples() {
   ];
 }
 </script>
+<script type="application/octet-stream" id="sampleZip">UEsDBBQAAAAIAAAAIVqs7+Xf9AEAAJIEAAAWAAAAY29udmVyc2F0aW9ucy0wMDAuanNvbr2Tz24TQQzGX8Wac4o2KQVpL4g/gh6KQALBoa0qb9bJjjo7M3g8SaMoEicegBuv1yfBs5tWjZCQkICbd8f2fD9/nvOtESuOTG1eUbJLb/0SELxddgLCaD30GM3EzDMzebnyoS3JHLLQUaMHehy1yNRbkwRZShCx5JraZ+c0g1LCJY2fu4n5kimJDf5h5r72QfLWYJYucIk4DApzIjbaYB68DFXbu/BKNrFkCN2UJtpVkqnPzWlYQ+pCdi1IRwdYMSQhho5cVOCF5SRHYnsCti3xM3O52+lVGmM6EHqv/vdaMSWrTFryR4LPCFtYW+kGvS2Vg8wE0aEsAvcTtYOvIayIR5gkIaYJoG8hZhkptSf0gYuXt19/JEBmu0IHjTrc0pAzt7IBjz092oOG+IslI/vftuSNXRHomLEYw6IGYOuspwEBPdAN9tERWNGfjLy5UziuHB5I3Kv+J1a8Ds7p+gzTCpgEcFEWptX5X/gLf4rcBIbZtD6u4PbbdzjTG9QVeIEbmB3Xj8e/HwjhpbOLRYLqST2rSunbYuF9XzVmMBF0KRuX6ZC3+W+8n/GaIMcio2jrQ/aiDyUVxe/0AX0Maw+zqp6eDGDvi2ef0DkacKd73Nz3VqB6WlcnpfB52xans2ebCNKmb8LBHroy2II/Uu92lz8BUEsDBBQAAAAIAAAAIVq/ig709gEAAOwDAAAWAAAAY29udmVyc2F0aW9ucy0wMDEuanNvbrWSzWobMRDHX2XR2QSa3HwrPfZSCPSSDfHGVr2CXe1W0jZxjWHTD9txHScNDSWNTdtQSmtonBKDP2o7D9OVVj7lFSqtY5JQaMkhIIQ0M5r5/UezUgQMMQeCNJgefeN7jYtRXYQN8akn3uzwylCcdqet4/jDKx7u8/HPi9FHkALZgBCI2Rr2cvqhu6RsruX7COdBugjce3r3LR0D0jhwHOWGlFp5qB1WwGyP6BPxksIBhQSUVFoPs+RJcX5cYwVfRzC4yVQNlZJRkF5JULea0bCsaGWvIycD0dyO+m1+uquARXf0O3yhVESD6kzFFfxqqaQquYvXCTXwvwktShFllgq+Faao1aYHTf6lK95NonFDQfHX1fjH9qypfHA2bR0qBby8I0++8+PDqF+LhidxK1T9jtvvRbUn98by/GiGP63UVYa5gqWbChb/o+D2PRbVt+Llmewc6NXrxFsdvl+P+qGclONfu/K8oiBlpS0/1+X46xxMoV0N1H2DIVwwHiw/NuCm5frK+Nfs5DwMb04P8Tx21/OzbHsbhgsNK4Ej6rKBmK2uWc91LQNhinLa+wRBJ7dw2fIE9XrTE9I7GZyHEPoGs+EMQPEYTwOPQbpgYhNnMpksfWZi37GyMIW13cSPECQpE6wTlLdZylgnED4vmCCJvvyZ1T9QSwMEFAAAAAgAAAAhWvmOdx0/AAAAPwAAAAoAAABhYm91dC5qc29uq1bKyy9JVbJScstMLsnMz0vMUUgsSs7ILEtVSMsvUihJLS7JzEvXUwjJyCxWSMvMSVUA0sXZmQUFqSl6SrUAUEsBAhQDFAAAAAgAAAAhWqzv5d/0AQAAkgQAABYAAAAAAAAAAAAAAIABAAAAAGNvbnZlcnNhdGlvbnMtMDAwLmpzb25QSwECFAMUAAAACAAAACFav4oO9PYBAADsAwAAFgAAAAAAAAAAAAAAgAEoAgAAY29udmVyc2F0aW9ucy0wMDEuanNvblBLAQIUAxQAAAAIAAAAIVr5jncdPwAAAD8AAAAKAAAAAAAAAAAAAACAAVIEAABhYm91dC5qc29uUEsFBgAAAAADAAMAwAAAALkEAAAAAA==</script>
+<script id="zip">
+"use strict";
+// Read only ZIP metadata and explicitly selected conversation members.
+// All ranges are local File/Blob slices. Nothing is written to disk.
+const ChatArchive=(()=>{
+  const MiB=1024*1024;
+  const MAX=Object.freeze({scan:512*MiB,part:16*MiB,records:200000,dir:16*MiB,entries:100000,candidates:512});
+  const fail=(code="zipBad")=>{throw Error(code);};
+  function ensure(ok,code) {if(!ok)fail(code);}
+  function view(bytes){return new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);}
+  const u16=(v,i)=>v.getUint16(i,true);
+  const u32=(v,i)=>v.getUint32(i,true);
+  function u64(v,i) {
+    const n=u32(v,i)+4294967296*u32(v,i+4);
+    ensure(Number.isSafeInteger(n));return n;
+  }
+  const crcTable=Uint32Array.from({length:256},(_,n)=>{
+    for(let b=0;b<8;b++)n=n&1?0xedb88320^(n>>>1):n>>>1;
+    return n>>>0;
+  });
+  function checksum(sum,data) {
+    for(let i=0;i<data.length;i++)sum=crcTable[(sum^data[i])&255]^(sum>>>8);
+    return sum;
+  }
+  async function read(file,offset,length) {
+    ensure(offset>=0 && length>=0 && length<=MAX.dir && offset+length<=file.size);
+    const bytes=new Uint8Array(await file.slice(offset,offset+length).arrayBuffer());
+    ensure(bytes.length===length);return bytes;
+  }
+  async function directory(file){
+    ensure(Number.isSafeInteger(file.size) && file.size>=22);
+    // Most exports have no ZIP comment. Read just the final record first.
+    let start=file.size-22,tail=view(await read(file,start,22)),p=0;
+    if(u32(tail,0)!==0x06054b50 || u16(tail,20)!==0){
+      start=Math.max(0,file.size-65557);
+      tail=view(await read(file,start,file.size-start));
+      p=tail.byteLength-22;
+      while(p>=0 && (u32(tail,p)!==0x06054b50 || p+22+u16(tail,p+20)!==tail.byteLength))p--;
+      ensure(p>=0);
+    }
+    ensure(u32(tail,p+4)===0 && u16(tail,p+8)===u16(tail,p+10));
+    let end=start+p,count=u16(tail,p+10),length=u32(tail,p+12),offset=u32(tail,p+16);
+    if(count===65535 || length===0xffffffff || offset===0xffffffff || offset+length!==end){
+      const locator=view(await read(file,end-20,20));
+      ensure(u32(locator,0)===0x07064b50 && u32(locator,4)===0 && u32(locator,16)===1);
+      const at=u64(locator,8),wide=view(await read(file,at,56));
+      ensure(u32(wide,0)===0x06064b50 && at+12+u64(wide,4)===end-20);
+      ensure(u32(wide,16)===0 && u32(wide,20)===0 && u64(wide,24)===u64(wide,32));
+      count=u64(wide,32);length=u64(wide,40);offset=u64(wide,48);end=at;
+    }
+    ensure(count<=MAX.entries && length<=MAX.dir,"zipDirectory");
+    ensure(offset+length===end);
+    return {bytes:await read(file,offset,length),count,offset};
+  }
+  function sizes(v,p) {
+    const numbers=[u32(v,p+24),u32(v,p+20),u32(v,p+42)];
+    if(!numbers.includes(0xffffffff))return numbers;
+    let start=p+46+u16(v,p+28);
+    const end=start+u16(v,p+30);
+    while(start+4<=end){
+      const id=u16(v,start),n=u16(v,start+2);
+      start+=4;ensure(start+n<=end);
+      if(id===1){
+        let i=start;
+        return numbers.map(value=>{
+          if(value!==0xffffffff)return value;
+          ensure(i+8<=start+n);
+          i+=8;return u64(v,i-8);
+        });
+      }
+      start+=n;
+    }
+    fail();
+  }
+  async function memberStream(file,entry,end) {
+    const {at,method,flags,packed,size,raw}=entry;
+    ensure((flags&~0x080e)===0 && (method===0||method===8),"zipMethod");
+    ensure(packed<=MAX.scan+MiB && (method!==0||packed===size));
+    const local=view(await read(file,at,30));
+    ensure(u32(local,0)===0x04034b50 && u16(local,6)===flags && u16(local,8)===method);
+    const n=u16(local,26),a=at+30+n+u16(local,28);
+    ensure(n===raw.length && a+packed<=end);
+    const label=await read(file,at+30,n);
+    ensure(label.every((v,i)=>v===raw[i]));
+    const stream=file.slice(a,a+packed).stream();
+    if(!method)return stream;
+    try {return stream.pipeThrough(new DecompressionStream("deflate-raw"));}
+    catch{fail("zipMethod");}
+  }
+  async function inspect(file) {
+    const {bytes,count,offset}=await directory(file);
+    const v=view(bytes);
+    let p=0;
+    const roots=new Set(),names=new Set(),files=[];
+    for(let j=0;j<count;j++){
+      ensure(p+46<=bytes.length && u32(v,p)===0x02014b50 && u16(v,p+34)===0);
+      const len=u16(v,p+28),next=p+46+len+u16(v,p+30)+u16(v,p+32);
+      ensure(next<=bytes.length);
+      if(len>=16 && len<=1024) {
+        const raw=bytes.slice(p+46,p+46+len);
+        const name=new TextDecoder().decode(raw);
+        const fields=name.split("/"),leaf=fields.pop();
+        const found=/^conversations?(?:[-_](\d{1,9}))?\.json$/i.exec(leaf);
+        if(found && !fields.includes("__MACOSX") &&
+           !fields.some(s=>!s || s==="." || s===".." || /[\\:\x00-\x1f\uFFFD]/.test(s))){
+          ensure(files.length<MAX.candidates,"zipDirectory");
+          roots.add(fields.join("/"));
+          ensure(!names.has(leaf.toLowerCase()) && roots.size===1,"zipMany");
+          names.add(leaf.toLowerCase());
+          const [size,packed,at]=sizes(v,p);
+          const crc=u32(v,p+16),flags=u16(v,p+8),method=u16(v,p+10);
+          ensure(at+30<=offset && at+30+packed<=offset);
+          const entry={at,packed,size,raw,flags,method};
+          files.push({name:leaf,size,crc,number:found[1]===undefined?-1:Number(found[1]),
+            stream:()=>memberStream(file,entry,offset)});
+        }
+      }
+      p=next;
+    }
+    ensure(p===bytes.length);ensure(files.length,"zipEmpty");
+    files.sort((a,b)=>a.number-b.number || a.name.localeCompare(b.name,"en"));
+    files.forEach((f,i)=>f.source=i+1);
+    return {files,other:count-files.length};
+  }
+  function loose(files) {
+    return files.map((file,index)=>({size:file.size,source:index+1,stream:()=>file.stream()}));
+  }
+
+  // Split only at the outer array's commas, across arbitrary UTF-8 and JSON
+  // boundaries. JSON.parse is still responsible for each complete record.
+  function arrayReader(consume) {
+    let phase=0,pieces=[],held=0,depth=0,quote=false,escaped=false,canEnd=true;
+    const ws=c=>c===" " || c==="\n" || c==="\r" || c==="\t";
+    const keep=s=>{
+      held+=s.length;ensure(held<=MAX.part,"zipRecord");
+      if(s)pieces.push(s);
+      if(pieces.length>1024)pieces=[pieces.join("")];
+    };
+    function push(text){
+      let begin=0;
+      for(let i=0;i<text.length;i++){
+        const ch=text[i];
+        if(phase===0){
+          if(ws(ch))continue;
+          ensure(ch==="[","zipArray");
+          phase=1;begin=i+1;continue;
+        }
+        if(phase===3){ensure(ws(ch),"invalid");continue;}
+        if(phase===1){
+          if(ws(ch))continue;
+          if(ch==="]"){ensure(canEnd,"invalid");phase=3;continue;}
+          phase=2;begin=i;
+        }
+        if(quote){
+          if(escaped)escaped=false;
+          else if(ch==="\\")escaped=true;
+          else if(ch==='"')quote=false;
+        }else if(ch==='"')quote=true;
+        else if(ch==="{"||ch==="["){depth++;ensure(depth<=1024,"invalid");}
+        else if(depth===0 && (ch===","||ch==="]")){
+          keep(text.slice(begin,i));
+          ensure(held>0,"invalid");
+          consume(pieces.join(""));
+          pieces=[];held=0;canEnd=false;
+          phase=ch==="]"?3:1;
+          begin=i+1;
+        }else if(ch==="]" || ch==="}"){
+          depth--;ensure(depth>=0,"invalid");
+        }
+      }
+      if(phase===2)keep(text.slice(begin));
+    }
+    return {push,finish:()=>ensure(phase===3,"invalid")};
+  }
+
+  function choice(files,phrase) {
+    const total=files.reduce((a,b)=>a+b.size,0);
+    let error="";
+    if(!files.length)error="zipPick";
+    else if(files.length>LIMIT.files || total>MAX.scan)error="zipLimit";
+    else if(total>LIMIT.bytes && !phrase.trim())error="zipFilter";
+    return {total,error};
+  }
+
+  async function collect(files,phrase="",progress=()=>{},active=()=>true) {
+    const q=phrase.trim();
+    const {total,error}=choice(files,q);
+    if(error)fail(error);
+    const counts=budget(),records=[];
+    let processed=0,rejected=0,scanned=0,retainedBytes=0,previous=0;
+    function report(source){
+      ensure(active(),"zipCanceled");
+      progress({source,processed,total,scanned,kept:records.length});
+    }
+    function keep(record,weight){
+      counts.nodes+=record.nodes.size;
+      for(const node of record.nodes.values())if(node.text)counts.chars+=node.text.body.length;
+      retainedBytes+=weight;
+      ensure(retainedBytes<=LIMIT.bytes && records.length<LIMIT.chats &&
+        counts.nodes<=LIMIT.nodes && counts.chars<=LIMIT.chars,"big");
+      records.push(record);
+    }
+    for(const file of files) {
+      const source=file.source;
+      report(source);
+      let ordinal=0;
+      const parser=arrayReader(raw=>{
+        scanned++;ordinal++;ensure(scanned<=MAX.records,"zipRecord");
+        const {records:batch,rejected:bad}=parsePart("["+raw+"]",source);
+        rejected+=bad;
+        if(batch.length && matching(batch[0],q)){
+          batch[0].number=ordinal;
+          keep(batch[0],new TextEncoder().encode(raw).length);
+        }
+      });
+      let buffering=!q,detecting=!!q,body=[],used=0,crc=0xffffffff;
+      const decoder=new TextDecoder("utf-8",{fatal:true});
+      function receive(text){
+        if(detecting){
+          const first=text.search(/[^\r\n\t ]/);
+          if(first<0)return;
+          detecting=false;
+          buffering=text[first]!=="[";
+          if(buffering)ensure(file.size<=LIMIT.bytes,"zipArray");
+        }
+        if(buffering)body.push(text);
+        else parser.push(text);
+      }
+      const stream=await file.stream();
+      const reader=stream.getReader();
+      try{
+        while(true){
+          ensure(active(),"zipCanceled");
+          const {done,value}=await reader.read();
+          if(done)break;
+          used+=value.byteLength;
+          ensure(used<=file.size,"zipBad");
+          for(let i=0;i<value.length;i+=131072){
+            const data=value.subarray(i,i+131072);
+            if(file.crc!==undefined)crc=checksum(crc,data);
+            processed+=data.length;
+            receive(decoder.decode(data,{stream:true}));
+            const now=Date.now();
+            if(now-previous>45){
+              report(source);previous=now;
+              await new Promise(resolve=>setTimeout(resolve,0));
+              ensure(active(),"zipCanceled");
+            }
+          }
+        }
+        receive(decoder.decode());
+        ensure(used===file.size && (file.crc===undefined || (crc^0xffffffff)>>>0===file.crc),"zipBad");
+        if(!buffering)parser.finish();
+        else{
+          const result=parsePart(body.join(""),source);
+          rejected+=result.rejected;
+          scanned+=result.rejected+result.records.length;
+          ensure(scanned<=MAX.records,"zipRecord");
+          let weight=file.size;
+          for(const record of result.records){
+            if(q && !matching(record,q))continue;
+            keep(record,weight);
+            weight=0;
+          }
+        }
+      }finally{
+        await reader.cancel().catch(()=>{});
+      }
+      report(source);
+    }
+    if(!records.length)fail(q?"zipNone":"noData");
+    return {records,rejected,scanned,processed};
+  }
+  return Object.freeze({inspect,loose,choice,collect,MAX,arrayReader});
+})();
+</script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 const pageSource="<!doctype html>\n"+document.documentElement.outerHTML;
 let zh=/^zh/i.test(navigator.language);
 const labels={
+archiveTitle:["Choose conversation files","选择对话文件"],
+ cancelRead:["Cancel","取消"],parts:["Conversation parts","对话分卷"],
+ selectAll:["Select all","全选"],selectNone:["Select none","取消全选"],
+ tryZip:["Try a sample ZIP","试用 ZIP 示例"],tryPhrase:["Find “Lantern Bay”","搜索「Lantern Bay」"],
+ saveZip:["↓ Sample ZIP","↓ 示例 ZIP"],
+ phraseLabel:["Find before loading","先搜索再载入"],
+ phraseHint:["Optional word or phrase","输入关键词，可留空"],
+ phraseNote:["Search titles and visible text on every branch. Only matching conversations stay in the library. A phrase is required over 64 MiB.","检索标题和各分支的可见文本，只载入命中的对话。所选内容超过 64 MiB 时必须填写关键词。"],
+ useParts:["Open selection","打开所选分卷"],scanParts:["Find and open","搜索并打开"],
+ zipOne:["Choose one ZIP by itself, or select the extracted JSON files together.","请单独选择一个 ZIP，或一起选择已解压的 JSON 文件。"],
+ zipEmpty:["No conversations.json or numbered conversation parts found. Open the extracted JSON directly.","未找到 conversations.json 或编号分卷。可改为直接打开已解压的对话 JSON。"],
+ zipBad:["Cannot read this ZIP. Check the archive or try the extracted JSON files.","压缩包无法读取。请检查文件，或改用已解压的 JSON。"],
+ zipMany:["Multiple exports or duplicate parts found. Open the JSON files of one export together.","发现多个导出目录或重名分卷，请单独打开同一次导出的 JSON 文件。"],
+ zipMethod:["Choose an unencrypted ZIP stored or compressed with Deflate. If your browser lacks raw Deflate, extract the JSON first.","请选择未加密、使用存储或 Deflate 压缩的 ZIP。如浏览器不支持此格式，请先解压 JSON。"],
+ zipDirectory:["The ZIP directory is too large. Extract the conversation files and choose them separately.","ZIP 文件目录过大。请先解压对话 JSON，再按需选择。"],
+ zipPick:["Select at least one part.","请至少选择一个分卷。"],
+ zipLimit:["Choose up to 64 parts and 512 MiB of conversation JSON per scan.","每次最多扫描 64 个分卷、512 MiB 的对话 JSON。"],
+ zipFilter:["Enter a phrase to scan more than 64 MiB, or choose fewer parts.","所选超过 64 MiB，请输入关键词后扫描，或减少分卷。"],
+ zipRecord:["Choose smaller files. Filtered arrays allow 200,000 records, with up to 16 million code units per record.","请使用较小文件。筛选数组最多可扫描 20 万条记录，每条约 1,600 万个字符单元。"],
+ zipArray:["Large files need a top-level JSON array. Try smaller exports.","超大文件需要顶层 JSON 数组，请尝试较小的导出。"],
+ zipNone:["No readable conversations matched. Try a different phrase or another part.","没有匹配的可读对话。请更换关键词或分卷。"],
+ zipCanceled:["Canceled","已取消"],
  privacy:["On-device only","仅在本机处理"], offline:["↓ Save app","↓ 离线版"],
- hero:["Read your chat archive","阅读导出的对话"],intro:["Drop one or more extracted conversation JSON files. Search every branch and save the path you choose.","拖入一份或多份已解压的对话 JSON 文件，检索不同分支，单独保存选中的路径。"],
- example:["Try example","载入示例"], clear:["Clear","清空"], load:["Open JSON files","选择 JSON 文件"],
+ hero:["Read your chat archive","阅读导出的对话"],intro:["Open a ChatGPT ZIP or JSON. Find an answer across branches and save one path.","打开 ChatGPT 的 ZIP 或 JSON，跨分支查找回答，单独保存所选路径。"],
+ example:["Try example","载入示例"], clear:["Clear","清空"], load:["Open ZIP or JSON","打开 ZIP 或 JSON"],
  library:["Conversations","对话列表"],sample:["EXAMPLE","示例"],query:["Search across branches…","跨分支搜索…"],withTitle:["Include title","包含标题"],md:["↓ Markdown","↓ Markdown"],txt:["↓ Text","↓ 纯文本"],
  compare:["Compare paths","并排比较"],reference:["Compare with","对照路径"],swap:["Swap paths","交换路径"],
  refPrev:["Previous comparison path","上一个对照分支"],refNext:["Next comparison path","下一个对照分支"],
@@ -364,13 +707,13 @@ const labels={
  up:["Earlier messages","较早消息"],down:["Later messages","较晚消息"],
  note:["Only visible user and assistant text on this path is exported. Files may still contain private information. Review before sharing.","只导出当前路径中可见的用户和助手文本。导出的内容仍可能含隐私信息，分享前请检查。"],
  help:["Which exports work? How is privacy handled?","支持哪些格式？如何处理隐私？"],
- scope:["Use extracted JSON with a conversation mapping, including split conversations-*.json files. Select the files together. Each load replaces the previous set. Files remain separate, even for duplicate conversations. Unreadable records are counted. If the export lacks a current node, choose a path manually.","选择解压后包含 mapping 的对话 JSON 文件。分卷 conversations-*.json 请一次多选。每次载入会替换先前的集合，不合并或去重。无法读取的记录会单独计数。导出数据若没有当前节点，请自行选择路径。"],
- limits:["Limits per import: 64 files, 64 MiB total, 20,000 conversations, 160,000 nodes and 35 million visible text code units. ZIP, HTML and attachment contents are unsupported. Some export formats may differ. This independent viewer is not affiliated with OpenAI.","每次最多 64 个文件，合计 64 MiB、2 万个对话、16 万个节点、3500 万个可见文本字符单元。不支持 ZIP、HTML 或附件内容。导出格式可能不同。这是独立工具，与 OpenAI 无隶属关系。"],
+ scope:["Select one exported ZIP, or choose the conversation JSON files together. The ZIP reader looks for conversations.json and numbered parts. Attachments are not extracted. A successful load replaces the previous view. Duplicate records remain separate.","单独选择一份导出 ZIP，也可同时选择解压后的对话 JSON。工具查找 conversations.json 和编号分卷，不解压附件。每次成功导入替换上次内容，重复记录分开保留。"],
+ limits:["Load up to 64 parts and 64 MiB of JSON. A phrase can filter up to 512 MiB of conversation arrays. Keep up to 20,000 conversations, 160,000 nodes and 35 million visible text code units. Some formats are unsupported. Independent of OpenAI.","每次最多载入 64 个分卷、64 MiB 对话 JSON。指定关键词后，可筛选最多 512 MiB 的对话数组。载入结果限 2 万个对话、16 万个节点和 3,500 万个可见文本字符单元。部分格式不受支持。本项目独立于 OpenAI。"],
  safety:["The app makes no data requests. Imported content stays in memory and is shown as text. The offline copy includes only the app and sample data. For sensitive archives, open the downloaded HTML in a trusted offline browser. Markdown export uses literal fenced blocks. No automatic redaction.","应用不请求外部数据。导入内容保留在内存中，按纯文本显示。离线版只含应用与示例。敏感记录建议用可信浏览器离线打开。Markdown 正文存为字面文本块，不自动脱敏。"],
- repo:["Code & feedback ↗","源码与反馈 ↗"], untitled:["Untitled conversation","未命名对话"],empty:["Choose extracted conversation JSON files to begin.","选择已解压的对话 JSON 文件。"],
+ repo:["Code & feedback ↗","源码与反馈 ↗"], untitled:["Untitled conversation","未命名对话"],empty:["Open a ZIP or choose conversation JSON files.","打开 ZIP 或选择对话 JSON 文件。"],
  none:["No matching conversations.","没有匹配的对话。"],user:["You","用户"],assistant:["Assistant","助手"],current:["Current","当前"],other:["Alternate","备选"],unmarked:["Path","路径"],
  hit:["Search hit","搜索命中"], more:["Show full message","展开全文"],less:["Collapse","收起"],
- invalid:["Invalid JSON. Extract your files first.","JSON 无效，请先解压。"],shape:["Expected conversation JSON with a mapping.","请选择包含 mapping 的对话 JSON 文件。"],noData:["No readable chat messages found.","未找到可读对话。"],encoding:["Unable to read as UTF-8.","无法以 UTF-8 读取。"],
+ invalid:["Invalid conversation JSON.","对话 JSON 格式无效。"],shape:["Expected conversation JSON with a mapping.","请选择包含 mapping 的对话 JSON 文件。"],noData:["No readable chat messages found.","未找到可读对话。"],encoding:["Unable to read as UTF-8.","无法以 UTF-8 读取。"],
  big:["Import limits exceeded. Choose fewer files or smaller parts.","超过导入限制，请减少文件数量或使用更小的分卷。"],reading:["Reading on your device…","正在本机读取…"],
  fallback:["Current branch unavailable. Check the selected path.","缺少当前分支信息，请确认所选路径。"],broken:["Incomplete or cyclic parent links. Review the available messages.","上级节点缺失或循环，请核对现有消息。"],
  hitGone:["This match is outside the displayed path.","搜索结果在其他路径上。"],omitted:["non-text parts omitted","个非文本部分已省略"],artificial:["Synthetic sample","合成示例"]
@@ -398,30 +741,159 @@ function translate(){
   }
   $("query").placeholder=t("query");
 }
-function reset(records,example=false,rejected=0) {
+function reset(records,example=false,rejected=0,info=null,phrase="") {
   clearTimeout(debounce);serial++;all=records;skipped=rejected;demo=example;
-  $("query").value="";$("withTitle").checked=false;
+  selection=info;selectionNote();
+  $("query").value=phrase;$("withTitle").checked=false;
   $("sample").hidden=!demo;status("");query();
 }
 function sample() {reset(parsePart(JSON.stringify(examples())).records,true);}
-async function loadFiles(input) {
-  const files=Array.from(input);if(!files.length)return;
-  const run=++serial;let ordinal=0;status(t("reading"));
+let selection=null,packageState=null;
+const readableSize=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KiB":(n/1048576).toFixed(1)+" MiB";
+function selectionNote(){
+  const box=$("selectionNote"),info=selection;
+  box.hidden=!info;
+  if(!info){box.textContent="";return;}
+  const a=info.selected,b=info.available;
+  const count=zh?"已选 "+a+" / "+b+" 个分卷":a+" of "+b+" parts selected";
+  const number=zh?"扫描 "+info.scanned+" 条，载入 "+all.length+" 条":info.scanned+" scanned, "+all.length+" loaded";
+  const limit=zh?"搜索只覆盖已载入的对话。更换范围请重新打开文件。":"Search covers the loaded conversations. Reopen the file for another selection.";
+  box.textContent=count+" · "+number+((info.filtered||a!==b)?" · "+limit:"");
+}
+function modalMessage(text=""){
+  $("failure").hidden=!text;$("failure").textContent=text;
+}
+function description(err,zip=false){
+  return Object.hasOwn(labels,err.message)?t(err.message):t(zip?"zipBad":"encoding");
+}
+function currentSelection(){
+  return packageState.files.filter((_,i)=>packageState.ticks[i].checked);
+}
+function updateDialog(){
+  if(!packageState)return;
+  const state=packageState,selected=currentSelection(),q=$("phrase").value.trim();
+  const {error,total}=ChatArchive.choice(selected,q);
+  $("size").textContent=selected.length+" / "+state.files.length+" · "+readableSize(total);
+  $("pickAll").textContent=t(selected.length===state.files.length?"selectNone":"selectAll");
+  $("importChecked").textContent=t(state.busy?"reading":q?"scanParts":"useParts");
+  $("importChecked").disabled=!!error || state.busy;
+  for(const c of [...state.ticks,$("pickAll"),$("phrase"),$("tryPhrase")])c.disabled=state.busy;
+  modalMessage(error?t(error):"");
+}
+function showParts({files,other},sampleZip=null){
+  status("");
+  const state=packageState={files,other,sampleZip,ticks:[],busy:false};
+  const zipped=other!==undefined;
+  $("archiveSub").textContent=zipped?
+    (zh?"只解压勾选的对话文件。其余 "+other+" 个条目会跳过。":
+    "Only checked conversation files are decompressed. "+other+" other ZIP entries will be skipped."):
+    t("zipLimit");
+  $("demoHelp").hidden=!sampleZip;
+  $("phrase").value="";$("phrase").placeholder=t("phraseHint");
+  $("meter").hidden=true;$("progressText").textContent="";
+  $("parts").setAttribute("aria-label",t("parts"));
+  $("progress").setAttribute("aria-label",t("reading"));
+  const list=document.createDocumentFragment();
+  const fit=ChatArchive.choice(files,"x").error==="";
+  const mixed=files.some(f=>f.number===-1)&&files.some(f=>f.number>=0);
+  for(const f of files){
+    const label=el("label"),box=el("input");box.type="checkbox";
+    box.checked=fit&&!mixed;box.onchange=updateDialog;
+    const title=f.name || (zh?"文件 ":"File ")+f.source;
+    label.append(box,el("b",null,title),el("span","meta",readableSize(f.size)));
+    list.append(label);state.ticks.push(box);
+  }
+  $("parts").replaceChildren(list);
+  updateDialog();$("archive").showModal();$("archive").scrollTop=0;
+  $("parts").scrollTop=0;
+  if(fit && !mixed)$("phrase").focus({preventScroll:true});
+  else state.ticks[0]?.focus({preventScroll:true});
+}
+function releaseDialog(){
+  packageState=null;
+  $("parts").replaceChildren();$("phrase").value="";
+  $("archiveSub").textContent=$("progressText").textContent=$("size").textContent="";
+  modalMessage();
+  if($("archive").open)$("archive").close();
+}
+function stopRead(){
+  if(packageState){serial++;releaseDialog();}
+}
+$("cancelRead").onclick=stopRead;
+$("archive").oncancel=e=>{e.preventDefault();stopRead();};
+$("archive").onclose=()=>{if(!$("archive").open && packageState)stopRead();};
+$("pickAll").onclick=()=>{
+  if(!packageState||packageState.busy)return;
+  const checked=packageState.ticks.some(c=>!c.checked);
+  for(const box of packageState.ticks)box.checked=checked;
+  updateDialog();
+};
+$("tryPhrase").onclick=()=>{
+  if(!packageState?.sampleZip||packageState.busy)return;
+  $("phrase").value="Lantern Bay";updateDialog();$("phrase").focus();
+};
+$("saveZip").onclick=()=>{
+  if(packageState?.sampleZip)download(packageState.sampleZip,"application/zip","branch-reader-example.zip");
+};
+$("tryZip").onclick=()=>{
+  const bytes=Uint8Array.from(atob($("sampleZip").textContent.trim()),c=>c.charCodeAt(0));
+  loadFiles([new File([bytes],"example.zip",{type:"application/zip"})],bytes);
+};
+$("phrase").oninput=updateDialog;
+$("phrase").onkeydown=e=>{
+  if(e.key==="Enter"&&!e.isComposing){e.preventDefault();$("importChecked").click();}
+};
+$("importChecked").onclick=async()=>{
+  const state=packageState;
+  if(!state || state.busy)return;
+  const files=currentSelection(),phrase=$("phrase").value.trim();
+  const run=++serial;
+  state.busy=true;updateDialog();
+  $("meter").hidden=false;$("progress").value=0;
+  const live=()=>serial===run && state===packageState && $("archive").open;
   try{
-    if(files.length>LIMIT.files||files.reduce((n,f)=>n+f.size,0)>LIMIT.bytes)throw Error("big");
-    const list=[],numbers=budget();let rejected=0;
-    for(const file of files){
-      ordinal++;
-      const s=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
-      if(serial!==run)return;
-      const part=parsePart(s,ordinal,numbers);
-      list.push(...part.records);rejected+=part.rejected;
+    const result=await ChatArchive.collect(files,phrase,p=>{
+      $("progress").value=p.processed/Math.max(1,p.total);
+      $("progressText").textContent=readableSize(p.processed)+" / "+readableSize(p.total)+
+        (zh?" · 已扫描 "+p.scanned+" 条":" · "+p.scanned+" scanned");
+    },live);
+    if(!live())return;
+    const info={filtered:!!phrase,selected:files.length,available:state.files.length,scanned:result.scanned};
+    releaseDialog();
+    reset(result.records,!!state.sampleZip,result.rejected,info,phrase);
+    $("query").focus({preventScroll:true});
+  }catch(err){
+    if(!live())return;
+    state.busy=false;$("meter").hidden=true;
+    updateDialog();modalMessage(description(err,state.other!==undefined));
+    $("failure").scrollIntoView({block:"nearest"});
+  }
+};
+
+async function loadFiles(input,sampleZip=null) {
+  const files=Array.from(input);
+  if(!files.length || $("archive").open)return;
+  const run=++serial;
+  const zipped=files.some(f=>/\.zip$/i.test(f.name) || f.type==="application/zip");
+  status(t("reading"));
+  let ordinal=0;
+  try{
+    if(zipped){
+      if(files.length!==1)throw Error("zipOne");
+      const index=await ChatArchive.inspect(files[0]);
+      if(serial===run)showParts(index,sampleZip);
+      return;
     }
-    if(!list.length)throw Error("noData");
-    reset(list,false,rejected);
+    if(files.length>LIMIT.files)throw Error("big");
+    const loose=ChatArchive.loose(files);
+    if(files.reduce((n,f)=>n+f.size,0)>LIMIT.bytes){
+      showParts({files:loose});return;
+    }
+    const result=await ChatArchive.collect(loose,"",p=>{ordinal=p.source;},()=>serial===run);
+    if(serial===run)reset(result.records,false,result.rejected);
   }catch(err){
     if(run!==serial)return;
-    const reason=Object.hasOwn(labels,err.message)?t(err.message):t("encoding");
+    const reason=description(err,zipped);
     status((ordinal?"#"+ordinal+" · ":"")+reason+(all.length?(zh?" 已保留先前内容。":" Previous view retained."):""));
   }
 }
@@ -621,7 +1093,7 @@ for(const [id,step] of [["refPrev",-1],["refNext",1]]){
 $("swap").onclick=()=>{[branch,reference]=[reference,branch];drawPath();};
 $("earlier").onclick=()=>{splitStart-=perSide;drawSplitPage();};
 $("later").onclick=()=>{splitStart+=perSide;drawSplitPage();};
-$("lang").onclick=()=>{zh=!zh;translate();drawBookList();showBook(chat,true);};
+$("lang").onclick=()=>{zh=!zh;translate();selectionNote();drawBookList();showBook(chat,true);};
 $("example").onclick=sample;
 $("clear").onclick=()=>reset([]);
 $("load").onclick=()=>$("files").click();
