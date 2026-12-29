@@ -437,7 +437,7 @@ const ChatArchive=(()=>{
       const locator=view(await read(file,end-20,20));
       ensure(u32(locator,0)===0x07064b50 && u32(locator,4)===0 && u32(locator,16)===1);
       const at=u64(locator,8),wide=view(await read(file,at,56));
-      ensure(u32(wide,0)===0x06064b50 && at+12+u64(wide,4)===end-20);
+      ensure(u32(wide,0)===0x06064b50 && u64(wide,4)>=44 && at+12+u64(wide,4)===end-20);
       ensure(u32(wide,16)===0 && u32(wide,20)===0 && u64(wide,24)===u64(wide,32));
       count=u64(wide,32);length=u64(wide,40);offset=u64(wide,48);end=at;
     }
@@ -465,8 +465,52 @@ const ChatArchive=(()=>{
     }
     fail();
   }
+  // Check the independent size and CRC fields before passing a member to
+  // the native decoder. Some decoders tolerate excess bytes after Deflate.
+  async function checkMember(file,local,start,boundary,size,packed,crc){
+    const narrow=u32(local,18),plain=u32(local,22),localCRC=u32(local,14);
+    const sentinel=0xffffffff;
+    const wide=narrow===sentinel||plain===sentinel;
+    if(u16(local,6)&8){
+      // Streaming writers put final values in a descriptor after the member.
+      ensure(!localCRC||localCRC===crc);
+      ensure(!narrow||narrow===sentinel||narrow===packed);
+      ensure(!plain||plain===sentinel||plain===size);
+      const pos=start+packed, length=wide?20:12;
+      ensure(pos+length<=boundary);
+      const desc=view(await read(file,pos,length));
+      const valid=(v,at)=>u32(v,at)===crc && u32(v,at+4)===packed &&
+        (wide?u32(v,at+8)===0 && u32(v,at+12)===size && u32(v,at+16)===0:u32(v,at+8)===size);
+      if(valid(desc,0))return;
+      ensure(u32(desc,0)===0x08074b50 && pos+length+4<=boundary);
+      ensure(valid(view(await read(file,pos+4,length)),0));
+      return;
+    }
+    ensure(localCRC===crc);
+    if(!wide){ensure(narrow===packed && plain===size);return;}
+    const n=u16(local,28);
+    const extra=view(await read(file,start-n,n));
+    for(let p=0;p+4<=n;){
+      const kind=u16(extra,p),len=u16(extra,p+2);
+      p+=4;ensure(p+len<=n);
+      if(kind===1){
+        let k=p;
+        const final=field=>{
+          if(field!==sentinel)return field;
+          ensure(k+8<=p+len);
+          k+=8;
+          return u64(extra,k-8);
+        };
+        ensure(final(plain)===size && final(narrow)===packed);
+        return;
+      }
+      p+=len;
+    }
+    fail();
+  }
+
   async function memberStream(file,entry,end) {
-    const {at,method,flags,packed,size,raw}=entry;
+    const {at,method,flags,packed,size,raw,crc}=entry;
     ensure((flags&~0x080e)===0 && (method===0||method===8),"zipMethod");
     ensure(packed<=MAX.scan+MiB && (method!==0||packed===size));
     const local=view(await read(file,at,30));
@@ -475,6 +519,7 @@ const ChatArchive=(()=>{
     ensure(n===raw.length && a+packed<=end);
     const label=await read(file,at+30,n);
     ensure(label.every((v,i)=>v===raw[i]));
+    await checkMember(file,local,a,end,size,packed,crc);
     const stream=file.slice(a,a+packed).stream();
     if(!method)return stream;
     try {return stream.pipeThrough(new DecompressionStream("deflate-raw"));}
@@ -503,7 +548,7 @@ const ChatArchive=(()=>{
           const [size,packed,at]=sizes(v,p);
           const crc=u32(v,p+16),flags=u16(v,p+8),method=u16(v,p+10);
           ensure(at+30<=offset && at+30+packed<=offset);
-          const entry={at,packed,size,raw,flags,method};
+          const entry={at,packed,size,raw,flags,method,crc};
           files.push({name:leaf,size,crc,number:found[1]===undefined?-1:Number(found[1]),
             stream:()=>memberStream(file,entry,offset)});
         }

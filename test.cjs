@@ -351,3 +351,33 @@ test("300 generated arrays yield identical JSON at arbitrary string and escape b
     assert.deepEqual(found,arr);
   }
 });
+
+test("validate local fields and signed or unsigned streaming descriptors before decompression",async()=>{
+  const data=storeZip([["conversations.json",one]]);
+  const directory=data.indexOf(Buffer.from("504b0102","hex"));
+  const open=async bytes=>zip.collect((await zip.inspect(new Blob([bytes]))).files);
+  for(const offset of [14,18,22]){
+    const invalid=Buffer.from(data);
+    invalid[offset]^=1;
+    await assert.rejects(open(invalid),/zipBad/);
+  }
+  for(const signature of [true,false]){
+    const local=Buffer.from(data.subarray(0,directory));
+    const tail=Buffer.from(data.subarray(directory));
+    const fields=Buffer.from(local.subarray(14,26));
+    const descriptor=signature?Buffer.concat([Buffer.from("504b0708","hex"),fields]):fields;
+    local.writeUInt16LE(8,6);local.fill(0,14,26);
+    tail.writeUInt16LE(8,8);
+    tail.writeUInt32LE(directory+descriptor.length,tail.length-6);
+    const archive=Buffer.concat([local,descriptor,tail]);
+    assert.equal((await open(archive)).records.length,1);
+    for(const offset of [-12,-8,-4]){
+      const bad=Buffer.from(archive);bad[directory+descriptor.length+offset]^=1;
+      await assert.rejects(open(bad),/zipBad/);
+    }
+  }
+  const badLength=Buffer.from(sample);
+  const central=badLength.indexOf(Buffer.from("504b0102","hex"));
+  badLength.writeUInt32LE(badLength.readUInt32LE(central+20)+1,central+20);
+  await assert.rejects(open(badLength),/zipBad/);
+});
