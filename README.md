@@ -2,7 +2,7 @@
 
 **Find an answer you remember, even if it was on a different branch.** Search a ChatGPT export ZIP or JSON on your computer. Compare regenerated answers side by side and save one path. To share just a few messages, hide selected phrases and preview the exact download.
 
-[**Try the interactive example**](https://damienharry.github.io/chat-export-branch-reader/) · [v1.0.0 HTML](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html) · [Current source ZIP](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip) · [中文说明](#中文说明) · [Issues](https://github.com/DamienHarry/chat-export-branch-reader/issues)
+[**Try the interactive example**](https://damienharry.github.io/chat-export-branch-reader/) · [v1.0.0 HTML](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html) · [Current source ZIP](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip) · [中文说明](#chinese-guide) · [Issues](https://github.com/DamienHarry/chat-export-branch-reader/issues)
 
 [![Three messages lead to two possible routes. Searching for Lantern Bay finds the alternate coastal answer.](compare.png)](https://damienharry.github.io/chat-export-branch-reader/)
 
@@ -61,6 +61,7 @@ Choose **Open ZIP or JSON** or drop one export ZIP on the page. The reader check
 - Search is a case-insensitive substring match. A title match opens the default path. Otherwise the first matching visible message in mapping order leads to a path that contains it. Results are grouped by conversation.
 - Text comes from string parts of user and assistant `text` or `multimodal_text` messages. Messages marked hidden, tool recipients and other roles and content types are skipped. Non-text parts in supported messages are counted. Unknown formats can omit content.
 - Paths with missing or repeated parents are flagged. The interface pages long histories and clips long previews. The transcript uses the entire selected path, including messages outside the preview.
+
 ### Limits
 
 | Step | Limit |
@@ -78,7 +79,7 @@ Opening the hosted demo contacts GitHub Pages. The app processes files in browse
 
 Imported messages are shown as text. Markdown export wraps message bodies in literal code blocks so links, images and nested code appear as examples. **Exports can contain personal information.** Review the transcript before sharing. No automatic redaction is performed.
 
-## 中文说明
+## <a name="chinese-guide"></a>中文说明
 
 请从在线示例选择「离线版」，或下载当前源码并打开 `index.html`。[旧版 v1.0.0](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html) 尚不支持 ZIP 导入和并排比较。
 
