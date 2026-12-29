@@ -7,8 +7,8 @@ const vm=require("node:vm");
 const html=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
 new vm.Script(html.split("<script>")[1].split("</script>")[0]);
 const core=html.split('<script id="engine">')[1].split("</script>")[0];
-const {parsePart,trace,examples,transcript,matching,findBranch,sharedPrefix,budget,fence,splitPaths,adjacentReference}=vm.runInNewContext(
-  core+";({parsePart,trace,examples,transcript,matching,findBranch,sharedPrefix,budget,fence,splitPaths,adjacentReference})"
+const {parsePart,trace,examples,transcript,matching,findBranch,sharedPrefix,budget,fence,splitPaths,adjacentReference,prepareExcerpt,excerptFile}=vm.runInNewContext(
+  core+";({parsePart,trace,examples,transcript,matching,findBranch,sharedPrefix,budget,fence,splitPaths,adjacentReference,prepareExcerpt,excerptFile})"
 );
 const msg=(parent,role,body)=>({parent,message:{author:{role},content:{content_type:"text",parts:[body]}}});
 const read=raw=>parsePart(JSON.stringify(raw)).records[0];
@@ -380,4 +380,86 @@ test("validate local fields and signed or unsigned streaming descriptors before 
   const central=badLength.indexOf(Buffer.from("504b0102","hex"));
   badLength.writeUInt32LE(badLength.readUInt32LE(central+20)+1,central+20);
   await assert.rejects(open(badLength),/zipBad/);
+});
+
+const excerpt=(lines,terms="",omit=[])=>prepareExcerpt(
+  lines.map((body,i)=>({role:i%2?"assistant":"user",body,id:"HIDDEN-"+i,omitted:10})),1,lines.length,new Set(omit),terms);
+test("excerpts carry only selected message text and roles, with no path or archive metadata",()=>{
+  const doc=read(examples()[0]),coast=trace(doc,doc.tips[1]).rows;
+  const out=prepareExcerpt(coast,2,4,new Set([2]),"Lantern Bay\nSea Cliffs");
+  assert.deepEqual(Object.keys(out),["messages","hits"]);
+  assert.deepEqual(Array.from(out.hits),[1,1]);
+  assert.equal(out.messages.length,2);
+  for(const message of out.messages)assert.deepEqual(Object.keys(message),["role","body"]);
+  for(const format of ["html","md"])for(const zh of [false,true]){
+    const file=excerptFile(out,zh,format);
+    assert.match(file,/short headline/);assert.match(file,/Harbor/);
+    assert.doesNotMatch(file,/Lantern|Cliffs|route-|mountains|Pine Valley|Designing|platform|first-time|option|Path 2|omitted/);
+    assert.equal(file.split("⟦…⟧").length-1,2);
+  }
+  assert.equal(coast[3].body.includes("Lantern Bay"),true);
+});
+test("matching uses literal case-sensitive lines, covering overlaps and touching runs",()=>{
+  const doc=excerpt(["ababa xYz xyz ABCD 香蕉🍑桃子","a*b a.b {x} <[ok]> (hello)","ab","ab"],
+    " aba \r\nbab\nxyz\nxyz\nAB\nBC\nCD\n香蕉🍑\n🍑桃子\na.b\n\n{.*}\n<[ok]>\nabab");
+  assert.deepEqual(Array.from(doc.hits),[2,1,1,1,1,1,1,1,1,1,0,1,1]);
+  assert.deepEqual(Array.from(doc.messages,m=>m.body),["⟦…⟧ xYz ⟦…⟧ ⟦…⟧ ⟦…⟧","a*b ⟦…⟧ {x} ⟦…⟧ (hello)","ab","ab"]);
+  assert.equal(excerpt(["foobar"],"foo\n⟦…⟧bar").messages[0].body,"⟦…⟧bar");
+});
+test("active markup stays plain text in an independent HTML file and in fenced Markdown",()=>{
+  const body='</div><img src=x onerror="bad()">\n</style><script>bad()</script>\n&copy; \n'+"\x60".repeat(6)+"\n![pic](https://example.test)\n你好";
+  const doc=excerpt([body]);
+  const html=excerptFile(doc,false,"html");
+  assert.doesNotMatch(html,/<(script|img|a |link |iframe|object|form|base)\b/i);
+  assert.match(html,/default-src 'none'/);
+  assert.match(html,/&lt;script&gt;bad\(\)&lt;\/script&gt;/);
+  assert.match(html,/&amp;copy;/);
+  const md=excerptFile(doc,true,"md");
+  assert.equal(md,"# 对话摘录\n\n## 用户\n\n"+"\x60".repeat(7)+"text\n"+body+"\n"+"\x60".repeat(7)+"\n");
+  assert.throws(()=>excerptFile(doc,false,"xml"),/clipFormat/);
+});
+test("invalid ranges, no visible text and unsupported controls fail closed",()=>{
+  const rows=[{body:"one",role:"user"},{body:"two",role:"assistant"}];
+  for(const [a,b] of [[0,2],[-1,1],[1,3],[2,1],[1.5,2],[NaN,2],[1,Infinity],["1",1]])
+    assert.throws(()=>prepareExcerpt(rows,a,b,new Set(),""),/clipRange/);
+  assert.throws(()=>excerpt(["one","two"],"",[1,2]),/clipEmpty/);
+  assert.throws(()=>excerpt([" \n\t "]),/clipEmpty/);
+  assert.equal(excerpt(["  ","two"]).messages[0].body,"two");
+  for(const issue of ["\u202E","\u2067","\ud800","\u0000","\u001b"]){
+    assert.throws(()=>excerpt(["A"+issue]),/clipControl/);
+    assert.throws(()=>excerpt(["A"],"test"+issue+"end"),/clipControl/);
+    assert.equal(excerpt(["A"+issue,"ok"],"",[1]).messages[0].body,"ok");
+  }
+  assert.equal(excerpt(["עברית 👨‍👧"]).messages[0].body,"עברית 👨‍👧");
+});
+test("bounds protect the preview and handle dense overlapping input",()=>{
+  assert.equal(excerpt(Array(40).fill("a")).messages.length,40);
+  assert.throws(()=>excerpt(Array(41).fill("a")),/clipMany/);
+  assert.throws(()=>excerpt(["a".repeat(100001)]),/clipLong/);
+  for(const t of ["x".repeat(257),"x\n".repeat(33)," ".repeat(8257)])assert.throws(()=>excerpt(["x"],t),/clipTerms/);
+  const dense=excerpt(["a".repeat(100000)],Array(32).fill("a".repeat(256)).join("\n"));
+  assert.ok(dense.hits.every(n=>n===99745));
+  assert.equal(dense.messages[0].body,"⟦…⟧");
+});
+test("750 generated selections agree with a naive per-character oracle",()=>{
+  let seed=2452133;
+  const choose=n=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)>>>4)%n;
+  const word=n=>Array.from({length:n},()=>"abbc*?a水"[choose(8)]).join("");
+  for(let turn=0;turn<750;turn++){
+    const lines=Array.from({length:2+choose(6)},()=>word(1+choose(130)));
+    const skip=lines.flatMap((_,i)=>i&&choose(3)===0?[i+1]:[]);
+    const terms=Array.from({length:choose(15)},()=>word(1+choose(5)));
+    const expected=[],counts=terms.map(()=>0);
+    lines.forEach((text,i)=>{
+      if(skip.includes(i+1))return;
+      const mark=Array(text.length).fill(false);
+      for(let j=0;j<text.length;j++)terms.forEach((value,k)=>{
+        if(text.startsWith(value,j)){counts[k]++;mark.fill(true,j,j+value.length);}
+      });
+      expected.push([...text].map((c,j)=>mark[j]?(mark[j-1]?"":"⟦…⟧"):c).join(""));
+    });
+    const doc=excerpt(lines,terms.join("\n"),skip);
+    assert.deepEqual(Array.from(doc.hits),counts);
+    assert.deepEqual(Array.from(doc.messages,m=>m.body),expected);
+  }
 });

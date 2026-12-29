@@ -1,12 +1,12 @@
 # Chat Export Branch Reader
 
-**Find an answer you remember, even if it was on a different branch.** Search a ChatGPT export ZIP or JSON on your computer. Compare regenerated answers side by side and save a single path as Markdown or plain text.
+**Find an answer you remember, even if it was on a different branch.** Search a ChatGPT export ZIP or JSON on your computer. Compare regenerated answers side by side and save one path. To share just a few messages, hide selected phrases and preview the exact download.
 
 [**Try the interactive example**](https://damienharry.github.io/chat-export-branch-reader/) · [v1.0.0 HTML](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html) · [Current source ZIP](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip) · [中文说明](#中文说明) · [Issues](https://github.com/DamienHarry/chat-export-branch-reader/issues)
 
 [![Three messages lead to two possible routes. Searching for Lantern Bay finds the alternate coastal answer.](compare.png)](https://damienharry.github.io/chat-export-branch-reader/)
 
-**Offline use** — Choose **Save app** on the live demo or extract the current ZIP and open `index.html`. The original v1.0.0 HTML predates ZIP import and side-by-side comparison. The [v1.0.0 release](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.0.0) includes the license and [SHA-256 checksum](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/SHA256SUMS.txt).
+**Offline use** — Choose **Save app** on the live demo or extract the current ZIP and open `index.html`. The original v1.0.0 HTML predates ZIP import, side-by-side comparison and excerpts. The [v1.0.0 release](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.0.0) includes the license and [SHA-256 checksum](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/SHA256SUMS.txt).
 
 ## Find the alternate answer in 30 seconds
 
@@ -22,6 +22,20 @@ Open the example, or extract the ZIP and open `index.html` in a recent browser. 
 | `Lantern Bay` | A match on the alternative branch |
 | `自行车` | A Chinese message in the second conversation |
 | `breezy` | A CSV example whose backticks survive Markdown export |
+
+## Share just the question and one answer
+
+1. With the coastal route on the reading side, choose **Excerpt**. Keep messages **#3–4**. Uncheck individual messages to leave them out.
+2. Type `Lantern Bay` and `Sea Cliffs` on separate lines. Both counts should be **1**. The preview keeps the route and replaces each place with `⟦…⟧`.
+3. Review the whole preview, including any text below the visible area. Save a self-contained, script-free **HTML** page or fenced **Markdown**. The original messages remain unchanged.
+
+![Excerpt preview with two stops hidden in the selected answer](excerpt-en.png)
+
+The excerpt uses a generic filename. It includes just the retained text and role labels, even with **Include title** checked for a full export. It leaves out archive metadata, path and message numbers, IDs, timestamps, attachments and the comparison side. Text can still contain names, links, IDs or other identifying details. **There is no automatic anonymization.** Use invented text for public examples.
+
+- Matching is literal and case-sensitive within each message. Each nonblank line is trimmed. Different Unicode spellings, case changes and line breaks can prevent matches. Counts follow input order. Overlapping or touching matches share a mask.
+- Choose a span of up to 40 messages. Retained bodies may total 100,000 UTF-16 units. Enter up to 32 phrases of 256 units each, 8,256 units including separators. Unsupported control characters, directional overrides or malformed Unicode block export. Messages without text are skipped.
+- Closing the dialog clears the phrases and preview from the app. This cannot control the browser, clipboard, extensions, keyboard history or files you downloaded.
 
 ## Find one conversation in a large export
 
@@ -73,7 +87,12 @@ Imported messages are shown as text. Markdown export wraps message bodies in lit
 1. [打开阅读器](https://damienharry.github.io/chat-export-branch-reader/)，选「试用 ZIP 示例」，或拖入[练习用的 ZIP](examples/branch-reader-example.zip)。保持两个分卷勾选，输入 `Lantern Bay`，选「搜索并打开」。扫描 3 条虚构对话后，只载入命中的 1 条，并定位到第 2 条路径的海岸路线。
 2. 处理自己的记录时，拖入一个导出 ZIP，勾选对话分卷。也可以一次选中多个已解压的 JSON 文件。阅读器只解压勾选的对话文件，跳过附件。每次成功导入会替换上次内容，不会自动去重。
 3. 选择「并排比较」，会从第一条不同的消息开始显示。可展开最后一条共同消息，或「交换路径」来更改导出对象。核对缺失提示后，再导出 Markdown 或纯文本。导出包含该路径上的全部可读消息，默认不含标题。附件、工具调用及部分特殊格式会被略过。
-4. 敏感资料建议离线处理。导出不会自动脱敏，请在分享前核对全文。请勿把真实对话或原始归档贴到公开的 Issue 里。
+4. 只需其中一问一答时，选「摘录」并勾选第 3、4 条。将 `Lantern Bay` 和 `Sea Cliffs` 分两行输入，确认两项各命中一次。向下查看完整预览，再保存独立的静态 HTML 页面或 Markdown 文件。原始对话保持不变。
+5. 摘录只包含勾选的正文和角色，即便完整导出勾选了「包含标题」，摘录也不会附加原始标题、消息编号、时间、附件或对照分支。**它不会自动识别隐私**。正文里的身份线索仍可能保留，请逐条核对。敏感资料建议离线处理，公开反馈请使用虚构内容。
+
+![预览第 3、4 条消息，将两个地名替换为占位符](excerpt-zh.png)
+
+每行词组去掉首尾空白，在单条消息内区分大小写进行字面匹配。不同的 Unicode 写法或换行也可能导致未命中。命中次数按输入顺序显示，重叠或相邻的匹配合并遮盖。最多选取连续 40 条消息，再逐条取消勾选。所选正文总计最多 10 万个 UTF-16 代码单元。最多输入 32 个词组，每个上限 256 个代码单元，含分隔符总计不超过 8,256。无正文的消息会跳过，部分控制字符和无效 Unicode 会阻止导出。关闭摘录窗口会清空工具中的词组和预览，无法清除输入法、剪贴板、浏览器扩展或下载记录。
 
 ![勾选对话分卷，先搜索再载入](import-zh.png)
 
@@ -83,7 +102,7 @@ Imported messages are shown as text. Markdown export wraps message bodies in lit
 
 ## Development
 
-Use Node.js 18 or later and run `node --test test.cjs` from the project folder. No package installation is needed. The tests exercise the actual embedded parser, including a reverse-ordered 12,000-node chain and 100 generated trees. They also check path reconstruction across 250 generated comparisons, streaming boundaries across 300 generated arrays, ZIP member selection, checksums and cancellation.
+Use Node.js 18 or later and run `node --test test.cjs` from the project folder. No package installation is needed. The tests exercise the actual embedded parser, including a reverse-ordered 12,000-node chain and 100 generated trees. They also check path reconstruction across 250 generated comparisons, streaming boundaries across 300 generated arrays, ZIP member selection, checksums and cancellation. A separate per-character oracle checks masking across 750 generated selections.
 
 For an optional UI check, install Python Playwright with a browser, then run `python3 browser_test.py`. Set `TEST_ENGINE` to `chromium`, `firefox` or `webkit`. The check uses fictional conversations and blocks external requests.
 

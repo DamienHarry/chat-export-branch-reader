@@ -118,6 +118,39 @@ html[lang=zh] h1,html[lang=zh] #title{letter-spacing:0}
 #failure{font-size:14px;color:#813b17;background:#fff2db;border-radius:9px;padding:10px;margin:12px 0 0}
 @media(max-width:560px){#archive{padding:17px}#archive h2{font-size:18px}#cancelRead{padding:6px 8px}.archiveIcon{width:31px;height:31px}#parts label{padding:11px 9px;gap:7px}#parts b{font-size:12px}#parts .meta{font-size:12px}.archiveBottom button{width:100%}#demoHelp{gap:5px;padding:8px}}
 @media(max-width:355px){.archiveIcon{display:none}#parts label{grid-template-columns:auto 1fr}#parts .meta{grid-column:2}}
+#clip{width:min(95vw,955px);max-width:calc(100% - 18px);max-height:94vh;overflow:auto;color:var(--ink);background:var(--paper);padding:0;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 70px #2e224033}
+#clip::backdrop{background:#22193163;backdrop-filter:blur(3px)}
+#clip>div{padding:18px 22px}
+#clip .clipTop{border-bottom:1px solid var(--line);background:#faf9fc}
+#clip h2{font-size:21px;letter-spacing:-.4px;line-height:1.2}
+#clipScope{display:block;margin-top:5px}
+#clip .clipBody{display:grid;grid-template-columns: minmax(0, .91fr) minmax(0,1.15fr);gap:26px;padding-block:20px}
+#clip .clipBar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#clip .clipFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#clip .clipInput{min-width:0}
+#clip .clipFields label,#clip h3,#clip .clipLabel{font-weight:650;font-size:14px;display:block}
+#clipFirst,#clipLast,#clipTerms{display:block;width:100%;margin-top:5px;font-size:16px;font-weight:400;line-height:1.34}
+textarea:focus-visible{outline-offset:3px}#clipTerms{border-radius:9px;min-width:0;max-width:100%;resize:vertical;font-family:var(--mono);padding:10px 12px;color:var(--ink);background:white;border:1px solid #c7bed2}
+#clip [type=number]{font-variant-numeric:tabular-nums}
+#clip .clipLabel{margin-top:17px}
+#clip .meta{margin-top:6px}
+#clipChecks{display:flex;flex-wrap:wrap;gap:6px;max-height:134px;overflow:auto;margin:5px 0 0;padding:4px 4px 4px 2px}
+#clipChecks label{font-size:13px;background:#f6f5f6;border:1px solid #e4dfea;border-radius:8px;padding:6px 10px;display:flex;align-items:center;gap:4px}
+#clipChecks label:has(:checked){color:#503373;background:var(--lav);border-color:#d7c7e7}
+#clipChecks input{margin:0 2px 0 0}
+#clip .clipResult{min-width:0;display:flex;flex-direction:column;gap:10px}
+#clipFormat{padding:5px 10px;min-height:34px}
+#clipPreview,#clipSource,#clipPlaceholder{display:block;width:100%;margin:0;flex:1;border-radius:11px;border:1px solid var(--line);min-height:clamp(305px,44vh,433px);height:100%;background:white}
+#clipSource{color:var(--ink);padding:14px;font:14px/1.55 var(--mono);white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;max-height:52vh;unicode-bidi:plaintext}
+#clipPlaceholder{color:var(--muted);padding:24px;font-size:14px;background:#fbfafc}
+#clipCounts{font-size:13px;color:#513378;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;margin-top:6px}
+#clipNotice,#clipError{font-size:13px;color:#724312;border-radius:9px;background:#fff4db;padding:9px 11px;overflow-wrap:anywhere;margin-top:10px}
+#clipError{color:#803031;background:#fff0ee}
+#clip .clipFoot{border-top:1px solid var(--line);padding-block:14px}
+#clip .clipFoot .meta{margin:0;max-width:62ch}
+#clip .clipFoot button{margin-left:auto}
+#clipSize{color:var(--muted);font:13px var(--mono)}
+@media(max-width:760px){#clip .clipBody{grid-template-columns:100%;gap:17px}#clip>div{padding:15px}#clip h2{font-size:18px}#clip .clipFoot button{width:100%}#clip .clipTop .group{min-width:0}#clip .clipBar{gap:8px}#clip .clipTop{flex-wrap:nowrap}#clipClose{padding:7px 9px}}
 </style>
 </head>
 <body>
@@ -154,7 +187,7 @@ html[lang=zh] h1,html[lang=zh] #title{letter-spacing:0}
           <div class="bar">
             <div><h2 id="title"></h2><p id="about" class="meta"></p></div>
             <div class="right">
-              <div class="group"><button id="md" data-t="md"></button><button id="txt" data-t="txt"></button></div>
+              <div class="group"><button id="excerpt" data-t="excerpt" aria-haspopup="dialog" aria-controls="clip"></button><button id="md" data-t="md"></button><button id="txt" data-t="txt"></button></div>
               <label class="meta"><input id="withTitle" type="checkbox"><span data-t="withTitle"></span></label>
             </div>
           </div>
@@ -196,6 +229,47 @@ html[lang=zh] h1,html[lang=zh] #title{letter-spacing:0}
   <details><summary data-t="help"></summary><p data-t="scope"></p><p data-t="limits"></p><p data-t="safety"></p></details>
   <a href="https://github.com/DamienHarry/chat-export-branch-reader" target="_blank" rel="noopener noreferrer" data-t="repo"></a>
 </footer>
+<dialog id="clip" aria-labelledby="clipTitle" aria-describedby="clipScope">
+  <div class="clipBar clipTop">
+    <div class="group">
+      <span class="archiveIcon" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5M8 15l1-4L18 2l3 3-9 9Z"/></svg></span>
+      <div><h2 id="clipTitle" data-t="clipTitle"></h2><span class="meta" id="clipScope"></span></div>
+    </div>
+    <button class="plain" id="clipClose" data-t="clipClose"></button>
+  </div>
+  <div class="clipBody">
+    <div class="clipInput">
+      <div class="clipFields">
+        <label><span data-t="clipFirst"></span><input type="number" id="clipFirst" min="1" step="1" inputmode="numeric" autocomplete="off"></label>
+        <label><span data-t="clipLast"></span><input type="number" id="clipLast" min="1" step="1" inputmode="numeric" autocomplete="off"></label>
+      </div>
+      <p class="meta" id="clipKeep" data-t="clipKeep"></p>
+      <div id="clipChecks" role="group" aria-labelledby="clipKeep"></div>
+      <label class="clipLabel" for="clipTerms" data-t="clipTerms"></label>
+      <textarea rows="3" id="clipTerms" dir="auto" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="clipHint"></textarea>
+      <p class="meta" id="clipHint" data-t="clipHint"></p>
+      <p id="clipCounts" role="status"></p>
+      <p id="clipNotice" hidden></p>
+      <p id="clipError" hidden role="alert"></p>
+    </div>
+    <div class="clipResult">
+      <div class="clipBar">
+        <h3 data-t="clipPreview"></h3>
+        <div class="group">
+          <span id="clipSize"></span>
+          <select id="clipFormat"><option value="html">HTML</option><option value="md">Markdown</option></select>
+        </div>
+      </div>
+      <iframe id="clipPreview" sandbox="" referrerpolicy="no-referrer" hidden></iframe>
+      <pre id="clipSource" tabindex="0" hidden></pre>
+      <p id="clipPlaceholder" data-t="clipPlaceholder"></p>
+    </div>
+  </div>
+  <div class="clipBar clipFoot">
+    <p class="meta" data-t="clipPrivacy"></p>
+    <button class="primary" id="clipSave" data-t="clipSave" disabled></button>
+  </div>
+</dialog>
 <dialog id="archive" aria-labelledby="archiveTitle" aria-describedby="archiveSub">
   <div class="bar">
     <div class="group"><span class="archiveIcon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65" fill="none"><rect x="3" y="4" width="18" height="4" rx="1.5"/><path d="M5 8v11h14V8M9 12h6"/></svg></span><h2 id="archiveTitle" data-t="archiveTitle"></h2></div>
@@ -363,6 +437,86 @@ function transcript(record,branch,format,includeTitle=false) {
     if(row.omitted)out.push("["+row.omitted+" non-text parts omitted]");
   }
   return out.join("\n\n")+"\n";
+}
+// Keep this boundary narrow. No archive, path, timestamps, titles, original ordinals or IDs.
+const excerptLimit = Object.freeze({messages:40,chars:100000,terms:32,term:256,input:8256});
+function excerptWindow(rows,first,last) {
+  if(!Number.isInteger(first)||!Number.isInteger(last)||first<1||last<first||last>rows.length)
+    throw Error("clipRange");
+  if(last-first+1>excerptLimit.messages)throw Error("clipMany");
+  return rows.slice(first-1,last);
+}
+// KMP lets us count overlapping literal occurrences in linear time, even for repeated input.
+function makeNeedle(text){
+  const table=new Uint16Array(text.length);
+  for(let i=1,j=0;i<text.length;i++){
+    while(j&&text[i]!==text[j])j=table[j-1];
+    if(text[i]===text[j])j++;
+    table[i]=j;
+  }
+  return {text,table};
+}
+function hideSpans(body,needles,hits) {
+  if(!needles.length)return body;
+  const edge=new Int32Array(body.length+1);
+  for(let k=0;k<needles.length;k++) {
+    const {text,table}=needles[k];
+    for(let i=0,j=0;i<body.length;i++) {
+      while(j&&body[i]!==text[j])j=table[j-1];
+      if(body[i]===text[j])j++;
+      if(j===text.length) {
+        edge[i+1-j]++;edge[i+1]--;hits[k]++;j=table[j-1];
+      }
+    }
+  }
+  const parts=[];
+  let depth=0,start=0;
+  for(let i=0;i<=body.length;i++) {
+    const next=depth+edge[i];
+    if(!depth&&next)parts.push(body.slice(start,i),"⟦…⟧");
+    if(depth&&!next)start=i;
+    depth=next;
+  }
+  return parts.join("")+body.slice(start);
+}
+function prepareExcerpt(rows,first,last,skip,terms) {
+  const selected=excerptWindow(rows,first,last).filter((_,i)=>!skip.has(first+i));
+  if(selected.reduce((n,row)=>n+row.body.length,0)>excerptLimit.chars)throw Error("clipLong");
+  if(typeof terms!=="string"||terms.length>excerptLimit.input)throw Error("clipTerms");
+  const list=terms.split(/\r\n?|\n/).map(x=>x.trim()).filter(Boolean);
+  if(list.length>excerptLimit.terms||list.some(s=>s.length>excerptLimit.term))throw Error("clipTerms");
+  // Don't split UTF-16 pairs, or let invisible overrides disguise what the reviewer sees.
+  const unsafe=/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u;
+  if(list.some(s=>unsafe.test(s)))throw Error("clipControl");
+  const needles=list.map(makeNeedle),hits=list.map(()=>0),messages=[];
+  for(const row of selected){
+    if(!row.body.trim())continue;
+    if(!["user","assistant"].includes(row.role)||unsafe.test(row.body))throw Error("clipControl");
+    messages.push({role:row.role,body:hideSpans(row.body,needles,hits)});
+  }
+  if(!messages.length)throw Error("clipEmpty");
+  return {messages,hits};
+}
+function excerptFile({messages},zh,format) {
+  const heading=zh?"对话摘录":"Conversation excerpt";
+  const who=role=>role==="assistant"?(zh?"助手":"Assistant"):(zh?"用户":"User");
+  if(format==="md")return ["# "+heading,...messages.map(m=>"## "+who(m.role)+"\n\n"+fence(m.body))].join("\n\n")+"\n";
+  if(format!=="html")throw Error("clipFormat");
+  const escape=s=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+  const blocks=messages.map(m=>'<article class="'+(m.role==="user"?"ask":"answer")+'"><h2>'+who(m.role)+
+    '</h2><div dir="auto">'+escape(m.body)+'</div></article>').join("\n");
+  return '<!doctype html>\n<html lang="'+(zh?"zh-CN":"en")+'"><head><meta charset="utf-8">\n'+
+    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">\n'+
+    '<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>'+heading+'</title>\n'+
+    '<style>\n'+
+    '*{box-sizing:border-box}body{margin:0;background:#fff;color:#272132;font:16px/1.55 system-ui,sans-serif}\n'+
+    'main{max-width:44rem;padding:clamp(18px,4.5vw,42px);margin:auto}h1{font-size:1.35rem;line-height:1.25;letter-spacing:-.025em;margin:0 0 1em}\n'+
+    'article{border-top:1px solid #ded9e5;padding:1.15em 0}h2{font-size:.86em;margin:0 0 .5em;display:flex;gap:.56em;align-items:center;color:#60418f;break-after:avoid}\n'+
+    'h2:before{content:"";width:.68em;height:.68em;background:currentColor;border-radius:50%}.answer h2{color:#136359}.answer h2:before{border-radius:2px}\n'+
+    'article div{white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;tab-size:4}\n'+
+    '@media(prefers-color-scheme:dark){body{color:#eeeaf6;background:#211e27}h2{color:#d2bff2}.answer h2{color:#92dbc3}article{border-color:#48424f}}\n'+
+    '@media print{body{background:white;color:black}main{padding:0;max-width:none}h2,.answer h2{color:#222}}\n'+
+    '</style></head>\n<body><main><h1>'+heading+'</h1>\n'+blocks+'\n</main></body></html>\n';
 }
 function examples() {
   const say=(parent,role,text)=>({parent,message:{author:{role},content:{content_type:"text",parts:[text]}}});
@@ -718,6 +872,23 @@ const $=id=>document.getElementById(id);
 const pageSource="<!doctype html>\n"+document.documentElement.outerHTML;
 let zh=/^zh/i.test(navigator.language);
 const labels={
+ excerpt:["Excerpt","摘录"],clipTitle:["Save an excerpt","保存对话摘录"],clipClose:["Close","关闭"],
+ clipFirst:["First message #","起始消息编号"],clipLast:["Last message #","结束消息编号"],
+ clipKeep:["Keep checked messages only · up to 40","仅保留勾选的消息，最多 40 条"],
+ clipTerms:["Words to hide (optional)","要隐藏的词（选填）"],
+ clipHint:["One exact phrase per line, up to 32. Case matters. Overlapping matches share one ⟦…⟧.","每行一个词组，最多 32 行。区分大小写，重叠的匹配会合并为一个 ⟦…⟧。"],
+ clipPreview:["File preview","文件预览"],clipSave:["↓ Save excerpt","↓ 保存摘录"],
+ clipPlaceholder:["The preview appears here when the selection is valid.","选好有效范围后，这里会显示文件预览。"],
+ clipPrivacy:["Text only. No title, IDs or attachments. Private details can remain in the text. Check the entire preview before sharing.","仅导出正文，不附标题、编号或附件。正文仍可能包含隐私，请在分享前核对完整预览。"],
+ clipFormat:["Excerpt file format","摘录文件格式"],
+ clipRange:["Use message numbers on this path, from first to last.","请使用当前路径上的编号，起始编号不能大于结束编号。"],
+ clipMany:["Choose a range of up to 40 messages.","请选择不超过 40 条消息的范围。"],
+ clipLong:["Keep less text, up to 100,000 UTF-16 units.","请缩小范围，所选正文上限为 10 万个 UTF-16 代码单元。"],
+ clipEmpty:["Keep at least one message with text.","请至少勾选一条含正文的消息。"],
+ clipControl:["Remove messages or phrases with unsupported control characters or invalid Unicode.","请排除含不支持的控制字符或无效 Unicode 的消息或词组。"],
+ clipNotice:["Check spelling and letter case. Nothing was hidden for these entries","请核对拼写和大小写，下列词组没有匹配到任何内容"],
+ clipTermsError:["Use at most 32 phrases of 256 characters each (8,256 total).","最多 32 个词组，每个不超过 256 个字符，总计不超过 8,256 个字符。"],
+
 archiveTitle:["Choose conversation files","选择对话文件"],
  cancelRead:["Cancel","取消"],parts:["Conversation parts","对话分卷"],
  selectAll:["Select all","全选"],selectNone:["Select none","取消全选"],
@@ -747,7 +918,7 @@ archiveTitle:["Choose conversation files","选择对话文件"],
  compare:["Compare paths","并排比较"],reference:["Compare with","对照路径"],swap:["Swap paths","交换路径"],
  refPrev:["Previous comparison path","上一个对照分支"],refNext:["Next comparison path","下一个对照分支"],
  context:["Last shared message · preview","最后一条共同消息 · 预览"],ends:["End of path","此路径已结束"],
- only:["The export buttons save the full reading path, including its shared messages. Swap paths to export the other one.","导出按钮仅保存完整的阅读路径，含共同消息。如需导出对照路径，请先交换路径。"],
+ only:["Markdown and Text include the full reading path. Use Excerpt for selected messages. Swap paths to save the other side.","Markdown 和文本按钮保存完整的阅读路径。只需几条消息时，可选「摘录」。要保存另一侧，请先交换路径。"],
  path:["Reading path","阅读路径"],prev:["Previous path","上一分支"],next:["Next path","下一分支"],older:["Previous results","上一页结果"],newer:["Next results","下一页结果"],
  up:["Earlier messages","较早消息"],down:["Later messages","较晚消息"],
  note:["Only visible user and assistant text on this path is exported. Files may still contain private information. Review before sharing.","只导出当前路径中可见的用户和助手文本。导出的内容仍可能含隐私信息，分享前请检查。"],
@@ -917,7 +1088,7 @@ $("importChecked").onclick=async()=>{
 
 async function loadFiles(input,sampleZip=null) {
   const files=Array.from(input);
-  if(!files.length || $("archive").open)return;
+  if(!files.length || $("archive").open || $("clip").open)return;
   const run=++serial;
   const zipped=files.some(f=>/\.zip$/i.test(f.name) || f.type==="application/zip");
   status(t("reading"));
@@ -971,6 +1142,7 @@ function drawBookList(){
   $("history").replaceChildren(frag);
 }
 function showBook(index,keep=false){
+  if($("clip").open)closeExcerpt();
   if(!keep) {
     comparing=false;reference=1;splitStart=0;
     clearComparison();
@@ -996,6 +1168,7 @@ function showBook(index,keep=false){
   drawPath(keep);
 }
 function drawPath(keep=false) {
+  if($("clip").open)closeExcerpt();
   const {record:r,hit}=results[chat];
   const count=r.tips.length;
   $("compare").hidden=count<2;
@@ -1006,6 +1179,7 @@ function drawPath(keep=false) {
   $("prev").disabled=!branch;$("next").disabled=branch+1>=count;
   const current=trace(r,r.tips[branch]);
   pathRows=current.rows;
+  $("excerpt").disabled=!pathRows.length;
   const head=comparing ? trace(r,r.tips[reference]).rows : branch ? trace(r,r.tips[0]).rows : [];
   const common=sharedPrefix(head,pathRows);
   const suffix=branch&&!comparing ? (zh?" · 与路径 1 共享前 "+common+" 条":" · "+common+" shared with path 1") : "";
@@ -1124,6 +1298,110 @@ function drawSplitPage(){
   $("earlier").disabled=splitStart===0;
   $("later").disabled=splitStart+perSide>=length;
 }
+let clipRows=null,clipSkip=new Set(),clipDraft=null,clipTimer=null;
+function clearDraft() {
+  clearTimeout(clipTimer);
+  clipDraft=null;
+  $("clipSave").disabled=true;
+  $("clipPreview").hidden=$("clipSource").hidden=true;
+  $("clipPreview").removeAttribute("srcdoc");
+  $("clipSource").textContent=$("clipSize").textContent=$("clipCounts").textContent="";
+  $("clipNotice").hidden=$("clipError").hidden=true;
+  $("clipNotice").textContent=$("clipError").textContent="";
+  $("clipPlaceholder").hidden=false;
+}
+function forgetExcerpt(){
+  clearDraft();
+  clipRows=null;clipSkip.clear();
+  $("clipFirst").value=$("clipLast").value=$("clipTerms").value="";
+  $("clipChecks").replaceChildren();$("clipScope").textContent="";
+}
+function closeExcerpt() {
+  if($("clip").open)$("clip").close();
+  forgetExcerpt();
+}
+function clipWarning(e) {
+  const key=e.message==="clipTerms"?"clipTermsError":e.message;
+  $("clipError").textContent=t(labels[key]?key:"clipRange");
+  $("clipError").hidden=false;
+}
+function readExcerpt(){
+  if(!clipRows||clipRows!==pathRows||!$("clip").open)throw Error("clipRange");
+  const doc=prepareExcerpt(clipRows,$("clipFirst").valueAsNumber,$("clipLast").valueAsNumber,clipSkip,$("clipTerms").value);
+  const format=$("clipFormat").value;
+  return {doc,format,text:excerptFile(doc,zh,format)};
+}
+function previewExcerpt() {
+  clearDraft();
+  if(!$("clip").open)return;
+  try{
+    const {doc:{messages,hits},format,text}=readExcerpt();
+    $("clipCounts").textContent=(zh?"保留 "+messages.length+" 条正文":messages.length+" message"+(messages.length===1?"":"s"))+
+      (hits.length?(zh?" · 各词命中次数 ":" · Matches in order  ")+hits.join(" / "):(zh?" · 未设置隐藏词":" · No masking terms"));
+    const missing=hits.flatMap((count,i)=>count?[]:[i+1]);
+    if(missing.length) {
+      $("clipNotice").textContent=t("clipNotice")+" · "+missing.map(n=>"#"+n).join(", ");
+      $("clipNotice").hidden=false;
+    }
+    $("clipSize").textContent=readableSize(new Blob([text]).size);
+    $("clipPlaceholder").hidden=true;
+    if(format==="html") {
+      $("clipPreview").srcdoc=text;$("clipPreview").hidden=false;
+    }else{
+      $("clipSource").textContent=text;$("clipSource").hidden=false;
+      $("clipSource").scrollTop=0;
+    }
+    clipDraft={text,format};$("clipSave").disabled=false;
+  }catch(e){clipWarning(e);}
+}
+function updateChecks(){
+  clearDraft();$("clipChecks").replaceChildren();
+  if(!$("clip").open)return;
+  const first=$("clipFirst").valueAsNumber,last=$("clipLast").valueAsNumber;
+  try{
+    const range=excerptWindow(clipRows,first,last);
+    range.forEach((msg,i)=>{
+      const n=first+i,opt=el("label"),box=el("input");
+      box.type="checkbox";box.disabled=!msg.body.trim();box.checked=!box.disabled&&!clipSkip.has(n);box.value=String(n);
+      box.onchange=()=>{
+        if(box.checked)clipSkip.delete(n);else clipSkip.add(n);
+        previewExcerpt();
+      };
+      opt.append(box,"#"+n+" "+t(msg.role)+(box.disabled?(zh?" · 无正文":" · No text"):""));$("clipChecks").append(opt);
+    });
+    previewExcerpt();
+  }catch(e){clipWarning(e);}
+}
+$("excerpt").onclick=()=>{
+  if(!pathRows.length||$("clip").open||$("archive").open)return;
+  forgetExcerpt();clipRows=pathRows;
+  const size=pathRows.length;
+  let target=hitIndex>=0?hitIndex:Math.min(size-1,comparing?splitView.shared+splitStart:start+perView-1);
+  if(pathRows[target].role==="user"&&pathRows[target+1]?.role==="assistant")target++;
+  const pair=target>0&&pathRows[target].role==="assistant"&&pathRows[target-1].role==="user";
+  $("clipFirst").max=$("clipLast").max=String(size);
+  $("clipFirst").value=String(pair?target:target+1);
+  $("clipLast").value=String(target+1);
+  $("clipScope").textContent=t("path")+" "+(branch+1)+" · #1–"+size;
+  $("clipFormat").setAttribute("aria-label",t("clipFormat"));
+  $("clipPreview").title=t("clipPreview");
+  $("clipSource").setAttribute("aria-label",t("clipPreview"));
+  $("clip").showModal();updateChecks();$("clip").scrollTop=0;
+};
+$("clipFirst").oninput=$("clipLast").oninput=updateChecks;
+$("clipFormat").onchange=previewExcerpt;
+$("clipTerms").oninput=()=>{clearDraft();clipTimer=setTimeout(previewExcerpt,140);};
+$("clipSave").onclick=()=>{
+  if(!clipDraft)return;
+  try{
+    const {text,format}=readExcerpt();
+    // A restored field can change without emitting an input event. Require a fresh preview in that case.
+    if(text!==clipDraft.text||format!==clipDraft.format){previewExcerpt();return;}
+    download(text,format==="md"?"text/markdown;charset=utf-8":"text/html;charset=utf-8","conversation-excerpt."+format);
+  }catch(e){clearDraft();clipWarning(e);}
+};
+$("clipClose").onclick=closeExcerpt;
+$("clip").onclose=()=>{if(!$("clip").open)forgetExcerpt();};
 function changeReference(n){
   if(n==null||n===branch||!comparing)return;
   reference=n;splitStart=0;drawPath(true);
