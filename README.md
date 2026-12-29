@@ -1,12 +1,12 @@
 # Chat Export Branch Reader
 
-**Find an answer you remember, even if it was on a different branch.** Open one or more ChatGPT export JSON files, search visible messages and save a single conversation path as Markdown or plain text.
+**Find an answer you remember, even if it was on a different branch.** Open one or more ChatGPT export JSON files, compare regenerated answers side by side and save a single conversation path as Markdown or plain text.
 
-[**Try the interactive example**](https://damienharry.github.io/chat-export-branch-reader/) · [**Download HTML**](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html) · [Source ZIP](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/tags/v1.0.0.zip) · [中文说明](#中文说明) · [Issues](https://github.com/DamienHarry/chat-export-branch-reader/issues)
+[**Try the interactive example**](https://damienharry.github.io/chat-export-branch-reader/) · [v1.0.0 HTML](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html) · [Current source ZIP](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip) · [中文说明](#中文说明) · [Issues](https://github.com/DamienHarry/chat-export-branch-reader/issues)
 
-[![Three messages lead to two possible routes. Searching for Lantern Bay finds the alternate coastal answer.](example.svg)](https://damienharry.github.io/chat-export-branch-reader/)
+[![Three messages lead to two possible routes. Searching for Lantern Bay finds the alternate coastal answer.](compare.png)](https://damienharry.github.io/chat-export-branch-reader/)
 
-**Offline use** — Open the downloaded HTML in a browser. The [v1.0.0 release](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.0.0) includes the license and [SHA-256 checksum](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/SHA256SUMS.txt).
+**Offline use** — Choose **Save app** on the live demo or extract the current ZIP and open `index.html`. The original v1.0.0 HTML predates side-by-side comparison. The [v1.0.0 release](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.0.0) includes the license and [SHA-256 checksum](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/SHA256SUMS.txt).
 
 ## Find the alternate answer in 30 seconds
 
@@ -14,7 +14,7 @@ Open the example, or extract the ZIP and open `index.html` in a recent browser. 
 
 1. Open **Designing a night train map**. The current answer suggests a trip to the mountains.
 2. Search for **Lantern Bay**. The reader opens the coastal route on path 2. The first three messages are shared with path 1.
-3. Switch back to path 1 to see the warning that your match is elsewhere. Return to path 2.
+3. Select **Compare paths**. Expand **Last shared message** to see the prompt. Path 2 starts at Harbor and path 1 starts in Old Town. Both answers are message #4.
 4. Choose **Markdown** or **Text**. The file includes the common messages and the coastal answer, leaving out the mountains. Titles are excluded by default.
 
 | Search for | What to look for |
@@ -22,6 +22,12 @@ Open the example, or extract the ZIP and open `index.html` in a recent browser. 
 | `Lantern Bay` | A match on the alternative branch |
 | `自行车` | A Chinese message in the second conversation |
 | `breezy` | A CSV example whose backticks survive Markdown export |
+
+## How comparison works
+
+Two paths share a prefix when the same visible node IDs occur in the same order. Even if two answers have identical text, separately generated nodes remain distinct. [See the example tree](example.svg).
+
+Choose an alternative with **Compare with** or its arrow buttons. **Swap paths** changes the path to read and export. Up to 15 messages per side appear at a time, with a shared pager and separate scroll areas. The shorter side ends without adding synthetic messages. On phones the two views stack. For the complete shared context, switch **Compare paths** off. Always check the warning if parent links are missing.
 
 ## Read your own archive
 
@@ -42,18 +48,18 @@ Imported messages are shown as text. Markdown export wraps message bodies in lit
 
 ## 中文说明
 
-[下载单文件离线版](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html)后，用浏览器直接打开。也可以先用内置示例试用。
+需要并排比较时，请从在线示例选择「离线版」，或使用当前 ZIP。也可[下载旧版 v1.0.0](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html)后，用浏览器直接打开。也可以先用内置示例试用。
 
 在本机搜索 ChatGPT 导出的对话。即使改写问题或重新生成回答后出现多个分支，也能单独阅读和保存其中一条路径。
 
-1. [在线试用](https://damienharry.github.io/chat-export-branch-reader/)或[下载 ZIP](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/tags/v1.0.0.zip)，解压后打开 `index.html`。示例中搜索 `Lantern Bay`，可以找到第 2 条路径的海岸路线。
+1. [在线试用](https://damienharry.github.io/chat-export-branch-reader/)或[下载 ZIP](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip)，解压后打开 `index.html`。示例中搜索 `Lantern Bay`，可以找到第 2 条路径的海岸路线。
 2. 处理自己的记录时，先解压原始归档，一次选中所有包含 `mapping` 的对话 JSON 分卷。每次成功导入会替换上次内容，不会自动去重。
-3. 搜索标题或消息，核对路径和缺失提示，再导出 Markdown 或纯文本。导出包含该路径上的全部可读消息，默认不含标题。附件、工具调用及部分特殊格式会被略过。
+3. 选择「并排比较」，会从第一条不同的消息开始显示。可展开最后一条共同消息，或「交换路径」来更改导出对象。核对缺失提示后，再导出 Markdown 或纯文本。导出包含该路径上的全部可读消息，默认不含标题。附件、工具调用及部分特殊格式会被略过。
 4. 敏感资料建议离线处理。导出不会自动脱敏，请在分享前核对全文。请勿把真实对话或原始归档贴到公开的 Issue 里。
 
 ## Development
 
-Use Node.js 18 or later and run `node --test test.cjs` from the project folder. No package installation is needed. The tests exercise the actual embedded parser, including a reverse-ordered 12,000-node chain and 100 generated trees.
+Use Node.js 18 or later and run `node --test test.cjs` from the project folder. No package installation is needed. The tests exercise the actual embedded parser, including a reverse-ordered 12,000-node chain and 100 generated trees. They also check path reconstruction across 250 generated comparisons.
 
 When reporting a bug, describe the browser, expected path and actual result. Use **invented text and IDs** in a minimal example. Add a regression test for changes to matching or export.
 

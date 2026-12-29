@@ -7,8 +7,8 @@ const vm=require("node:vm");
 const html=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
 new vm.Script(html.split("<script>")[1].split("</script>")[0]);
 const core=html.split('<script id="engine">')[1].split("</script>")[0];
-const {parsePart,trace,examples,transcript,matching,findBranch,sharedPrefix,budget,fence}=vm.runInNewContext(
-  core+";({parsePart,trace,examples,transcript,matching,findBranch,sharedPrefix,budget,fence})"
+const {parsePart,trace,examples,transcript,matching,findBranch,sharedPrefix,budget,fence,splitPaths,adjacentReference}=vm.runInNewContext(
+  core+";({parsePart,trace,examples,transcript,matching,findBranch,sharedPrefix,budget,fence,splitPaths,adjacentReference})"
 );
 const msg=(parent,role,body)=>({parent,message:{author:{role},content:{content_type:"text",parts:[body]}}});
 const read=raw=>parsePart(JSON.stringify(raw)).records[0];
@@ -120,5 +120,48 @@ test("all paths in 100 deterministic trees match an independent parent walk",()=
       assert.ok(branch>=0);
       assert.ok(trace(r,r.tips[branch]).rows.some(m=>m.id===key));
     }
+  }
+});
+
+test("side-by-side view starts at the first distinct visible node, even for equal text",()=>{
+  const doc=read({mapping:{q:msg(null,"user","Q"),a:msg("q","assistant","same"),
+    b:msg("q","assistant","same"),c:msg("a","tool","hidden"),d:msg("c","assistant","more")},current_node:"d"});
+  const left=trace(doc,"d").rows,right=trace(doc,"b").rows;
+  const view=splitPaths(left,right);
+  assert.equal(view.shared,1);
+  assert.equal(view.last.body,"Q");
+  assert.deepEqual(Array.from(view.left,r=>r.id),["a","d"]);
+  assert.deepEqual(Array.from(view.right,r=>r.id),["b"]);
+  assert.equal(left.length,3);
+  assert.equal(right.length,2);
+});
+test("one path can stop at the fork or have no ancestor in common",()=>{
+  const s=[{id:"start"}],a=[...s,{id:"A"}],b=[{id:"else"}];
+  assert.equal(splitPaths(s,a).left.length,0);
+  assert.equal(splitPaths(a,s).right.length,0);
+  assert.equal(splitPaths(a,b).last,null);
+  assert.equal(splitPaths(a,b).shared,0);
+});
+test("reference navigation skips the export path and stops at both ends",()=>{
+  assert.throws(()=>adjacentReference(3,2,1,0),/invalidBranch/);
+  for(let count=2;count<100;count++){
+    for(let primary=0;primary<count;primary++){
+      const choices=Array.from({length:count},(_,i)=>i).filter(i=>i!==primary);
+      for(let i=0;i<choices.length;i++){
+        assert.equal(adjacentReference(count,primary,choices[i],1),choices[i+1]??null);
+        assert.equal(adjacentReference(count,primary,choices[i],-1),choices[i-1]??null);
+      }
+    }
+  }
+});
+test("comparing 250 generated path pairs preserves each full export path",()=>{
+  for(let n=0;n<250;n++){
+    const common=Array.from({length:n%37},(_,i)=>({id:"c"+i}));
+    const left=[...common,...Array.from({length:n%11},(_,i)=>({id:"a"+i}))];
+    const right=[...common,...Array.from({length:n%19},(_,i)=>({id:"b"+i}))];
+    const view=splitPaths(left,right);
+    assert.equal(view.shared,common.length);
+    assert.deepEqual([...common,...view.left],left);
+    assert.deepEqual([...common,...view.right],right);
   }
 });

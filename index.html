@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Search ChatGPT conversation export JSON files offline. Inspect alternative branches and download one path as literal Markdown or plain text.">
+<meta name="description" content="Search ChatGPT conversation export JSON files offline. Compare two branches at their first different message and download one path as literal Markdown or plain text.">
 <title>Branch Reader · Offline chat export viewer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect fill='%235e438e' width='48' height='48' rx='13'/%3E%3Cpath fill='none' stroke='white' stroke-width='3' d='M14 11v26m0-7C14 17 34 27 34 12'/%3E%3Cg fill='%23f0ce73'%3E%3Ccircle cx='14' cy='11' r='5'/%3E%3Ccircle cx='34' cy='11' r='5'/%3E%3Ccircle cx='14' cy='37' r='5'/%3E%3C/g%3E%3C/svg%3E">
 <style>
@@ -71,6 +71,26 @@ html[lang=zh] h1,html[lang=zh] #title{letter-spacing:0}
  #paths h3{width:100%}.head .group{gap:5px}nav{padding-block:8px;min-height:58px}
  #title{font-size:18px}.msg{font-size:14px}.right{align-items:start;flex-direction:row;flex-wrap:wrap;gap:6px}
 }
+#compare[aria-pressed=true]{color:white;background:var(--purple);border-color:var(--purple)}
+#comparison{padding:16px 20px}
+#comparison .bar{gap:8px}
+#comparison .group{flex:1;min-width:0}
+#reference{flex:1;min-width:92px;max-width:100%}
+#splitNote{font-size:14px;margin:12px 0 5px}
+#context{color:#575061;font-size:14px;margin:10px 0 16px}
+#context p{padding:10px 12px 10px 16px;border-left:3px solid #c8bbdf;background:#faf9fc;overflow-wrap:anywhere;white-space:pre-wrap;unicode-bidi:plaintext}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 8px}
+.lane{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.lane h3.laneTitle{padding:11px 14px;font-size:14px;font-weight:650;color:#5c4087;background:#f3effb}
+.lane:last-child h3.laneTitle{background:#faf1dc;color:#684700}
+.lane .chat{padding:0 13px;max-height:520px;overflow:auto}
+.lane .message{grid-template-columns:1fr;gap:0;padding:14px 0}
+.lane .avatar{display:none}
+.lane .msg{font-size:14px}
+.lane .empty{padding:24px 12px;font-size:14px}
+#splitPager{padding-inline:0}
+@media(max-width:1000px){#comparison{padding:13px}#swap{font-size:13px}}
+@media(max-width:660px){.split{grid-template-columns:1fr}#comparison .group{flex-basis:100%}.lane .chat{max-height:355px}#splitPager .meta{order:-1;width:100%}}
 </style>
 </head>
 <body>
@@ -115,12 +135,30 @@ html[lang=zh] h1,html[lang=zh] #title{letter-spacing:0}
           <div class="group">
             <h3 data-t="path"></h3>
             <button id="prev">←</button><select id="path"></select><button id="next">→</button>
+            <button id="compare" data-t="compare" aria-pressed="false" aria-controls="comparison"></button>
           </div>
           <div class="bar" id="more"><div class="strip" aria-hidden="true" id="strip"></div><span id="pathTag" role="status"></span></div>
         </div>
         <div id="warning" role="status" hidden></div>
         <div id="messageList" tabindex="0"></div>
         <div class="pager bar" id="messages"><button id="up" data-t="up"></button><span class="meta" id="range"></span><button id="down" data-t="down"></button></div>
+        <section id="comparison" aria-labelledby="splitNote" hidden>
+          <div class="bar">
+            <div class="group">
+              <label class="meta" for="reference" data-t="reference"></label>
+              <button id="refPrev">←</button><select id="reference"></select><button id="refNext">→</button>
+            </div>
+            <button class="plain" id="swap" data-t="swap"></button>
+          </div>
+          <h3 id="splitNote" role="status"></h3>
+          <details id="context"><summary data-t="context"></summary><p id="contextBody"></p></details>
+          <div class="split">
+            <section class="lane"><h3 class="laneTitle" id="selectionTitle"></h3><div class="chat" tabindex="0" aria-labelledby="selectionTitle" id="selectionList"></div></section>
+            <section class="lane"><h3 class="laneTitle" id="referenceTitle"></h3><div class="chat" tabindex="0" aria-labelledby="referenceTitle" id="referenceList"></div></section>
+          </div>
+          <div id="splitPager" class="pager bar"><button id="earlier" data-t="up"></button><span class="meta" id="splitRange"></span><button id="later" data-t="down"></button></div>
+          <p class="meta" data-t="only"></p>
+        </section>
         <p id="note" data-t="note"></p>
       </div>
     </section>
@@ -228,6 +266,17 @@ function sharedPrefix(a,b) {
   while(k<Math.min(a.length,b.length) && a[k].id===b[k].id)k++;
   return k;
 }
+// Match graph identity, never message text. Identical regenerated replies can be distinct.
+function splitPaths(selected,reference) {
+  const shared=sharedPrefix(selected,reference);
+  return {shared,last:shared ? selected[shared-1] : null,
+    left:selected.slice(shared),right:reference.slice(shared)};
+}
+function adjacentReference(count,selected,reference,step) {
+  if(step!==-1&&step!==1)throw Error("invalidBranch");
+  const next=reference+step===selected ? reference+2*step : reference+step;
+  return next>=0&&next<count ? next : null;
+}
 function matching(record,phrase) {
   const q=phrase.trim().toLowerCase();
   if(!q || record.title.toLowerCase().includes(q))return {title:true,hit:null};
@@ -307,6 +356,10 @@ const labels={
  hero:["Read your chat archive","阅读导出的对话"],intro:["Drop one or more extracted conversation JSON files. Search every branch and save the path you choose.","拖入一份或多份已解压的对话 JSON 文件，检索不同分支，单独保存选中的路径。"],
  example:["Try example","载入示例"], clear:["Clear","清空"], load:["Open JSON files","选择 JSON 文件"],
  library:["Conversations","对话列表"],sample:["EXAMPLE","示例"],query:["Search across branches…","跨分支搜索…"],withTitle:["Include title","包含标题"],md:["↓ Markdown","↓ Markdown"],txt:["↓ Text","↓ 纯文本"],
+ compare:["Compare paths","并排比较"],reference:["Compare with","对照路径"],swap:["Swap paths","交换路径"],
+ refPrev:["Previous comparison path","上一个对照分支"],refNext:["Next comparison path","下一个对照分支"],
+ context:["Last shared message · preview","最后一条共同消息 · 预览"],ends:["End of path","此路径已结束"],
+ only:["The export buttons save the full reading path, including its shared messages. Swap paths to export the other one.","导出按钮仅保存完整的阅读路径，含共同消息。如需导出对照路径，请先交换路径。"],
  path:["Reading path","阅读路径"],prev:["Previous path","上一分支"],next:["Next path","下一分支"],older:["Previous results","上一页结果"],newer:["Next results","下一页结果"],
  up:["Earlier messages","较早消息"],down:["Later messages","较晚消息"],
  note:["Only visible user and assistant text on this path is exported. Files may still contain private information. Review before sharing.","只导出当前路径中可见的用户和助手文本。导出的内容仍可能含隐私信息，分享前请检查。"],
@@ -332,20 +385,21 @@ function download(data,type,filename){
   setTimeout(()=>URL.revokeObjectURL(href),30000);
 }
 let all=[], results=[], skipped=0, demo=false, serial=0, chat=0, branch=0, start=0, pathRows=[], hitIndex=-1;
-const perPage=40, perView=30;
+let comparing=false, reference=1, splitStart=0, splitView=null;
+const perPage=40, perView=30, perSide=15;
 function status(text){
   $("status").textContent=text;$("status").hidden=!text;
 }
 function translate(){
   document.documentElement.lang=zh?"zh":"en";$("lang").textContent=zh?"English":"中文";
   document.querySelectorAll("[data-t]").forEach(node=>{node.textContent=t(node.dataset.t);});
-  for(const key of ["query","prev","next","older","newer","path"]){
+  for(const key of ["query","prev","next","older","newer","path","refPrev","refNext"]){
     $(key).setAttribute("aria-label",t(key));$(key).title=t(key);
   }
   $("query").placeholder=t("query");
 }
 function reset(records,example=false,rejected=0) {
-  serial++;all=records;skipped=rejected;demo=example;
+  clearTimeout(debounce);serial++;all=records;skipped=rejected;demo=example;
   $("query").value="";$("withTitle").checked=false;
   $("sample").hidden=!demo;status("");query();
 }
@@ -400,10 +454,14 @@ function drawBookList(){
   $("history").replaceChildren(frag);
 }
 function showBook(index,keep=false){
+  if(!keep) {
+    comparing=false;reference=1;splitStart=0;
+    clearComparison();
+  }
   if(!results.length) {
     $("reading").hidden=true;$("empty").hidden=false;
     $("empty").textContent=t(all.length?"none":"empty");
-    pathRows=[];$("path").replaceChildren();$("messageList").replaceChildren();$("title").textContent="";
+    hitIndex=-1;pathRows=[];$("path").replaceChildren();$("messageList").replaceChildren();$("title").textContent="";
     $("about").textContent=$("pathTag").textContent=$("warning").textContent="";$("strip").replaceChildren();
     return;
   }
@@ -423,21 +481,17 @@ function showBook(index,keep=false){
 function drawPath(keep=false) {
   const {record:r,hit}=results[chat];
   const count=r.tips.length;
-  const first=Math.max(0,Math.min(branch-40,count-80));
-  const frag=document.createDocumentFragment();
-  for(let i=first;i<Math.min(count,first+80);i++){
-    const tip=r.tips[i],body=r.nodes.get(tip).text.body;
-    const label=r.selected===null?t("unmarked"):tip===r.selected?t("current"):t("other");
-    const opt=el("option",null,label+" "+(i+1)+"/"+count+" · "+body.slice(0,52).replace(/\s+/g," "));
-    opt.value=String(i);frag.append(opt);
-  }
-  $("path").replaceChildren(frag);$("path").value=String(branch);
+  $("compare").hidden=count<2;
+  if(count<2)comparing=false;
+  if(reference===branch||reference>=count)reference=branch===0?1:0;
+  if(!keep)splitStart=0;
+  drawOptions($("path"),r,branch);
   $("prev").disabled=!branch;$("next").disabled=branch+1>=count;
   const current=trace(r,r.tips[branch]);
   pathRows=current.rows;
-  const head=branch ? trace(r,r.tips[0]).rows : [];
+  const head=comparing ? trace(r,r.tips[reference]).rows : branch ? trace(r,r.tips[0]).rows : [];
   const common=sharedPrefix(head,pathRows);
-  const suffix=branch ? (zh?" · 与路径 1 共享前 "+common+" 条":" · "+common+" shared with path 1") : "";
+  const suffix=branch&&!comparing ? (zh?" · 与路径 1 共享前 "+common+" 条":" · "+common+" shared with path 1") : "";
   $("pathTag").textContent=(zh?pathRows.length+" 条消息":pathRows.length+" messages")+suffix;
   const strip=el("span","strip");
   for(let i=0;i<Math.min(48,pathRows.length);i++){
@@ -452,37 +506,59 @@ function drawPath(keep=false) {
   if(hit!==null && hitIndex<0)warnings.push(t("hitGone"));
   $("warning").textContent=warnings.join(" ");$("warning").hidden=!warnings.length;
   if(!keep)start=Math.floor(Math.max(0,hitIndex>=0?hitIndex:common-1)/perView)*perView;
-  drawMessages();
+  $("messageList").hidden=comparing;
+  $("compare").setAttribute("aria-pressed",String(comparing));
+  if(comparing){
+    $("messageList").replaceChildren();$("messages").hidden=true;
+    splitView=splitPaths(pathRows,head);
+    drawComparison(r);
+  }else{
+    clearComparison();drawMessages();
+  }
+}
+function drawOptions(select,r,selected,exclude=-1){
+  const count=r.tips.length;
+  const first=Math.max(0,Math.min(selected-40,count-80));
+  const frag=document.createDocumentFragment();
+  for(let i=first;i<Math.min(count,first+80);i++){
+    const tip=r.tips[i],body=r.nodes.get(tip).text.body;
+    const label=r.selected===null?t("unmarked"):tip===r.selected?t("current"):t("other");
+    const opt=el("option",null,label+" "+(i+1)+"/"+count+" · "+body.slice(0,52).replace(/\s+/g," "));
+    opt.value=String(i);opt.disabled=i===exclude;frag.append(opt);
+  }
+  select.replaceChildren(frag);select.value=String(selected);
+}
+function messageItem(m,j,term){
+  const item=el("article","message "+m.role+(m.id===results[chat].hit?" jump":""));
+  const avatar=el("span","avatar",m.role==="user"?"U":"A");
+  avatar.setAttribute("aria-hidden","true");
+  const content=el("div"),head=el("h3","role",t(m.role));
+  head.append(el("small",null,"#"+(j+1)));
+  const body=el("div","msg");
+  const draw=(long=false)=>{
+    const text=m.body,hit=term?text.toLowerCase().indexOf(term):-1;
+    const clip=text.length>6500&&!long;
+    const left=clip&&hit>6000 ? Math.min(hit-1200,text.length-6500) : 0;
+    const right=clip?left+6500:text.length;
+    const preview=(left?"…":"")+text.slice(left,right)+(right<text.length?"…":"");
+    const pos=term?preview.toLowerCase().indexOf(term):-1;
+    body.replaceChildren();
+    if(pos<0)body.textContent=preview;
+    else body.append(preview.slice(0,pos),el("mark",null,preview.slice(pos,pos+term.length)),preview.slice(pos+term.length));
+    if(text.length>6500){
+      const expand=el("button","plain",t(long?"less":"more"));
+      expand.onclick=()=>draw(!long);body.append(expand);
+    }
+  };
+  draw();content.append(head,body);
+  if(m.omitted)content.append(el("div","meta",m.omitted+" "+t("omitted")));
+  item.append(avatar,content);return item;
 }
 function drawMessages() {
   const end=Math.min(start+perView,pathRows.length),frag=document.createDocumentFragment();
   const term=$("query").value.trim().toLowerCase();
   for(let j=start;j<end;j++){
-    const m=pathRows[j];
-    const item=el("article","message "+m.role+(j===hitIndex?" jump":""));
-    const avatar=el("span","avatar",m.role==="user"?"U":"A");
-    avatar.setAttribute("aria-hidden","true");
-    const content=el("div"),head=el("h3","role",t(m.role));
-    head.append(el("small",null,"#"+(j+1)));
-    const body=el("div","msg");
-    const draw=(long=false)=>{
-      const text=m.body,hit=term?text.toLowerCase().indexOf(term):-1;
-      const clip=text.length>6500&&!long;
-      const left=clip&&hit>6000 ? Math.min(hit-1200,text.length-6500) : 0;
-      const right=clip?left+6500:text.length;
-      const preview=(left?"…":"")+text.slice(left,right)+(right<text.length?"…":"");
-      const pos=term?preview.toLowerCase().indexOf(term):-1;
-      body.replaceChildren();
-      if(pos<0)body.textContent=preview;
-      else body.append(preview.slice(0,pos),el("mark",null,preview.slice(pos,pos+term.length)),preview.slice(pos+term.length));
-      if(text.length>6500){
-        const expand=el("button","plain",t(long?"less":"more"));
-        expand.onclick=()=>draw(!long);body.append(expand);
-      }
-    };
-    draw();content.append(head,body);
-    if(m.omitted)content.append(el("div","meta",m.omitted+" "+t("omitted")));
-    item.append(avatar,content);frag.append(item);
+    frag.append(messageItem(pathRows[j],j,term));
   }
   $("messageList").replaceChildren(frag);
   $("messages").hidden=pathRows.length<=perView;
@@ -491,14 +567,72 @@ function drawMessages() {
   const hit=$("messageList").querySelector(".jump");
   $("messageList").scrollTop=hit?Math.max(0,hit.offsetTop-$("messageList").offsetTop-15):0;
 }
+function clearComparison(){
+  splitView=null;
+  $("comparison").hidden=true;$("context").open=false;
+  for(const id of ["reference","splitNote","contextBody","selectionTitle","selectionList","referenceTitle","referenceList","splitRange"])
+    $(id).replaceChildren();
+}
+function drawComparison(r){
+  $("comparison").hidden=false;
+  drawOptions($("reference"),r,reference,branch);
+  $("refPrev").disabled=adjacentReference(r.tips.length,branch,reference,-1)===null;
+  $("refNext").disabled=adjacentReference(r.tips.length,branch,reference,1)===null;
+  const {shared,last,left,right}=splitView;
+  $("splitNote").textContent=zh?"共同消息 "+shared+" 条 · 从第 "+(shared+1)+" 条开始对照":
+    shared+" shared "+(shared===1?"message":"messages")+" · Compare from #"+(shared+1);
+  $("context").hidden=!last;
+  if(last){
+    const excerpt=last.body.length>600?last.body.slice(0,600)+"…":last.body;
+    $("contextBody").textContent=t(last.role)+" · "+(excerpt||"")+
+      (last.omitted?" ["+last.omitted+" "+t("omitted")+"]":"");
+  }else $("contextBody").textContent="";
+  $("selectionTitle").textContent=(zh?"阅读路径 ":"Reading path ")+(branch+1)+(zh?" · 导出此路径":" · Export");
+  $("referenceTitle").textContent=(zh?"对照路径 ":"Reference path ")+(reference+1);
+  drawSplitPage();
+}
+function drawSplitPage(){
+  const {shared,left,right}=splitView;
+  const length=Math.max(left.length,right.length);
+  const term=$("query").value.trim().toLowerCase();
+  for(const [list,rows] of [[$("selectionList"),left],[$("referenceList"),right]]){
+    const frag=document.createDocumentFragment();
+    for(let i=splitStart;i<Math.min(splitStart+perSide,rows.length);i++)
+      frag.append(messageItem(rows[i],shared+i,term));
+    if(rows.length<=splitStart)frag.append(el("p","empty",t("ends")));
+    list.replaceChildren(frag);list.scrollTop=0;
+  }
+  $("splitPager").hidden=length<=perSide;
+  $("splitRange").textContent="#"+(shared+splitStart+1)+"–"+(shared+Math.min(length,splitStart+perSide))+" / "+(shared+length);
+  $("earlier").disabled=splitStart===0;
+  $("later").disabled=splitStart+perSide>=length;
+}
+function changeReference(n){
+  if(n==null||n===branch||!comparing)return;
+  reference=n;splitStart=0;drawPath(true);
+}
+$("compare").onclick=()=>{
+  comparing=!comparing;splitStart=0;drawPath(true);
+};
+$("reference").onchange=()=>changeReference(Number($("reference").value));
+for(const [id,step] of [["refPrev",-1],["refNext",1]]){
+  $(id).onclick=()=>changeReference(adjacentReference(results[chat].record.tips.length,branch,reference,step));
+}
+$("swap").onclick=()=>{[branch,reference]=[reference,branch];drawPath();};
+$("earlier").onclick=()=>{splitStart-=perSide;drawSplitPage();};
+$("later").onclick=()=>{splitStart+=perSide;drawSplitPage();};
 $("lang").onclick=()=>{zh=!zh;translate();drawBookList();showBook(chat,true);};
 $("example").onclick=sample;
 $("clear").onclick=()=>reset([]);
 $("load").onclick=()=>$("files").click();
 $("files").onchange=()=>{loadFiles($("files").files);$("files").value="";};
-$("path").onchange=()=>{branch=Number($("path").value);drawPath();};
-$("next").onclick=()=>{branch++;drawPath();};
-$("prev").onclick=()=>{branch--;drawPath();};
+function changePath(next){
+  if(next===reference)reference=branch;
+  branch=next;drawPath();
+}
+$("path").onchange=()=>changePath(Number($("path").value));
+$("next").onclick=()=>changePath(branch+1);
+$("prev").onclick=()=>changePath(branch-1);
 $("older").onclick=()=>showBook((Math.floor(chat/perPage)-1)*perPage);
 $("newer").onclick=()=>showBook((Math.floor(chat/perPage)+1)*perPage);
 $("up").onclick=()=>{start-=perView;drawMessages();};
