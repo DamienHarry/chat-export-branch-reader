@@ -58,7 +58,11 @@ def main():
         def save(selector):
             with page.expect_download() as result:
                 click(selector)
-            return result.value.path().read_bytes().decode("utf-8")
+            text = result.value.path().read_bytes().decode("utf-8")
+            if selector == "#downloadCounts":
+                stem = json.loads(text)["format"].split("/")[0]
+                assert result.value.suggested_filename == stem + ".json"
+            return text
 
         def search(value):
             get("#snapSearch").fill(value)

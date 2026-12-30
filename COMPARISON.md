@@ -51,7 +51,7 @@ For a pair, `shared` is the initial run of identical visible keys. `unchanged` i
 - `notVisible` and `newVisible` describe a key that exists on both sides with only one visible rendition. `missing` and `newKeys` mean no such key was found on the opposite side.
 - `movedOff`, `movedOn`, `newParent` and `repeated` are independent flags. They can overlap with one another and with the categories above. `repeated` counts earlier messages that have a lead, once each.
 
-The normal format is `branch-changes/1`. Follow mode emits `branch-follow/1`. The reports omit message text, search phrases, titles, IDs, filenames and timestamps. The size and structure of an archive can still be sensitive. Review the output before sharing. Exporting text or an excerpt from the reader is a separate action that can include private content.
+The full browser download is `branch-changes.json` with format `branch-changes/1`. Follow mode downloads `branch-follow.json` with format `branch-follow/1`. The reports omit message text, search phrases, titles, IDs, filenames and timestamps. The size and structure of an archive can still be sensitive. Review the output before sharing. Exporting text or an excerpt from the reader is a separate action that can include private content.
 
 ## Follow old words that disappeared
 

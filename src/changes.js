@@ -558,7 +558,9 @@ const SnapUI = (() => {
           download(
             JSON.stringify(BranchChanges.report(comparison), null, 2) + "\n",
             "application/json",
-            "branch-changes.json",
+            comparison.stats.format === "branch-follow/1"
+              ? "branch-follow.json"
+              : "branch-changes.json",
           );
       },
       "exportSummary",

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-RBc6YfSdH9eqFm71vVcU/++wUCwSYHxCyHQCStV+Ypc=' 'sha256-8dBZUoSqocrJVxmzz3yhsjPjF8/o+EBp9GVXYgxqfBQ=' 'sha256-ohziQsgc7F4uswnPaF2i4Oco0u3ZmAJP7tFWjrMk7Ag='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-RBc6YfSdH9eqFm71vVcU/++wUCwSYHxCyHQCStV+Ypc=' 'sha256-8dBZUoSqocrJVxmzz3yhsjPjF8/o+EBp9GVXYgxqfBQ=' 'sha256-ZDkjOtfsoItiI7FMoelSGuJPU7HRWH8AEtSyENoxCzo='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Compare two ChatGPT exports locally. Recover an old answer on another branch, find clues along one path and save a masked excerpt offline.">
 <title>Branch Reader · Offline chat export viewer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect fill='%235e438e' width='48' height='48' rx='13'/%3E%3Cpath fill='none' stroke='white' stroke-width='3' d='M14 11v26m0-7C14 17 34 27 34 12'/%3E%3Cg fill='%23f0ce73'%3E%3Ccircle cx='14' cy='11' r='5'/%3E%3Ccircle cx='34' cy='11' r='5'/%3E%3Ccircle cx='14' cy='37' r='5'/%3E%3C/g%3E%3C/svg%3E">
@@ -4108,7 +4108,9 @@ const SnapUI = (() => {
           download(
             JSON.stringify(BranchChanges.report(comparison), null, 2) + "\n",
             "application/json",
-            "branch-changes.json",
+            comparison.stats.format === "branch-follow/1"
+              ? "branch-follow.json"
+              : "branch-changes.json",
           );
       },
       "exportSummary",
