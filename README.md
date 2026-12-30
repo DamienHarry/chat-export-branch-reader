@@ -4,7 +4,7 @@
 
 [**Try ChatGPT**](https://damienharry.github.io/chat-export-branch-reader/#rewind) · [**Try Claude and ChatGPT**](https://damienharry.github.io/chat-export-branch-reader/#claude) · [**Find a missed name**](https://damienharry.github.io/chat-export-branch-reader/#mask) · [Open your files](https://damienharry.github.io/chat-export-branch-reader/) · [Command line](#check-two-exports-from-a-terminal) · [中文说明](#chinese-guide)
 
-**Download v1.2.0** · [Offline HTML](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.2.0/chat-export-branch-reader.html) · [Standalone CLI](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.2.0/compare.cjs) · [SHA-256](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.2.0/SHA256SUMS.txt) · [Release notes](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.2.0)
+**Download v1.3.0** · [Offline HTML](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.3.0/chat-export-branch-reader.html) · [Standalone CLI](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.3.0/compare.cjs) · [SHA-256](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.3.0/SHA256SUMS.txt) · [Release notes](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.3.0)
 
 [![Both exports contain 11 visible messages. The newer one opens on Pine Valley, but the original Lantern Bay answer is still on path 2.](rewind.png)](https://damienharry.github.io/chat-export-branch-reader/#rewind)
 
@@ -151,7 +151,7 @@ Imported messages are shown as text. Markdown export wraps message bodies in lit
 
 [打开阅读器](https://damienharry.github.io/chat-export-branch-reader/#zh) · [同时试用两种导出](https://damienharry.github.io/chat-export-branch-reader/#claude-zh) · [所有版本](https://github.com/DamienHarry/chat-export-branch-reader/releases)
 
-**下载 v1.2.0** · [离线网页](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.2.0/chat-export-branch-reader.html) · [命令行单文件](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.2.0/compare.cjs) · [SHA-256 校验值](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.2.0/SHA256SUMS.txt) · [更新说明](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.2.0)
+**下载 v1.3.0** · [离线网页](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.3.0/chat-export-branch-reader.html) · [命令行单文件](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.3.0/compare.cjs) · [SHA-256 校验值](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.3.0/SHA256SUMS.txt) · [更新说明](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.3.0)
 
 下载后直接打开 HTML 文件，点「中文」切换语言。在线使用时也可以点「离线版」保存网页。也可下载[完整源码](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip)，解压后打开 `index.html`。
 
@@ -221,7 +221,7 @@ Claude 账号导出中，阅读器按 `chat_messages` 的父子关系追踪回�
 
 ## Check two exports from a terminal
 
-Use Node.js 22 or newer. Run the commands from a source checkout or put the [standalone compare.cjs](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.2.0/compare.cjs) in an empty folder. The root `compare.cjs` needs the source tree. No package installation or network connection is needed.
+Use Node.js 22 or newer. Run the commands from a source checkout or put the [standalone compare.cjs](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.3.0/compare.cjs) in an empty folder. The root `compare.cjs` needs the source tree. No package installation or network connection is needed.
 
 ```sh
 node compare.cjs --demo --rows
