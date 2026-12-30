@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-O9+DZMRb6tHToTtgDnTCNNmXVHQ1r/FNT6uJMfyi+3w=' 'sha256-OCnHncHxKmd/aus2RtC5pQhaN6Dhoj5Mlhwnu/nfvjM=' 'sha256-bCuacnJ6te38EzxjAMHKJLnZf1vfMJMeFV/nOzk0wm0='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-oa4iNDyfV9NQMscyu6I5ab93WDH/roMQ7nhc8dq1OJo=' 'sha256-x7LHu4vS3jrLDWZfjfAwaNh8ZD4Xk1+yoCIEV/W1b34=' 'sha256-bCuacnJ6te38EzxjAMHKJLnZf1vfMJMeFV/nOzk0wm0='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Search a ChatGPT export locally. Check whether clues appeared on the same branch, compare alternative answers, and save a masked excerpt offline.">
 <title>Branch Reader · Offline chat export viewer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect fill='%235e438e' width='48' height='48' rx='13'/%3E%3Cpath fill='none' stroke='white' stroke-width='3' d='M14 11v26m0-7C14 17 34 27 34 12'/%3E%3Cg fill='%23f0ce73'%3E%3Ccircle cx='14' cy='11' r='5'/%3E%3Ccircle cx='34' cy='11' r='5'/%3E%3Ccircle cx='14' cy='37' r='5'/%3E%3C/g%3E%3C/svg%3E">
@@ -415,7 +415,7 @@ function extractMessage(m) {
 }
 
 function budget() { return {chats:0,nodes:0,chars:0}; }
-function parsePart(input,source=1,numbers=budget()) {
+function parsePart(input,source=1,numbers=budget(),observe=null) {
   let data;
   try {data=JSON.parse(input.replace(/^\uFEFF/,""));}
   catch {throw Error("invalid");}
@@ -429,6 +429,9 @@ function parsePart(input,source=1,numbers=budget()) {
   const records=[]; let rejected=0;
   for(let j=0;j<data.length;j++){
     const c=data[j], map=c?.mapping;
+    // Review every occurrence of an ID, including rejected entries. A second
+    // unreadable copy still makes cross-export pairing ambiguous.
+    const slot=observe?.(c,source,j+1);
     if(!map || typeof map!=="object" || Array.isArray(map)){rejected++;continue;}
     const keys=Object.keys(map);
     numbers.nodes+=keys.length;
@@ -473,7 +476,13 @@ function parsePart(input,source=1,numbers=budget()) {
     const date=Number.isFinite(c.update_time)?c.update_time:c.create_time;
     const dateText=typeof date==="number" && date>0 && date<253402300800 ?
       new Date(date*1000).toISOString().slice(0,10) : "";
-    records.push({source,number:j+1,title,dateText,visible,nodes,tips:[...tips],selected,bad});
+    const record={source,number:j+1,title,dateText,visible,nodes,tips:[...tips],selected,bad};
+    if(slot) {
+      for (const n of nodes.values()) if (n.text)
+        n.previous=n.parent===null?null:nearest.get(n.parent)??null;
+      slot.record=record;
+    }
+    records.push(record);
   }
   return {records,rejected};
 }
@@ -826,6 +835,402 @@ function examples() {
     ])
   ];
 }
+"use strict";
+// Pair conversations by unambiguous export keys and turns by mapping keys.
+// Titles, dates, equal-looking messages and array order never establish identity.
+const BranchChanges = (() => {
+  const validKey = (x) =>
+    typeof x === "string" &&
+    x.length > 0 &&
+    x.length <= 512 &&
+    x.trim() === x &&
+    !/[\u0000-\u001f\u007f-\u009f\ud800-\udfff]/u.test(x);
+  const fail = (code) => {
+    throw Error(code);
+  };
+  const classes = [
+    "branch",
+    "changed",
+    "cut",
+    "longer",
+    "side",
+    "title",
+    "same",
+    "before",
+    "after",
+    "check",
+  ];
+
+  function collector() {
+    const entries = [],
+      index = new Map();
+    function observe(raw, file, number) {
+      if (entries.length >= LIMIT.chats) fail("big");
+      const given = [raw?.id, raw?.conversation_id].filter((x) => x != null);
+      const keys = [...new Set(given.filter(validKey))];
+      const issue = !keys.length
+        ? "noID"
+        : keys.length !== 1 || !given.every(validKey)
+          ? "conflict"
+          : null;
+      const entry = { file, number, key: issue ? null : keys[0], issue, record: null };
+      entries.push(entry);
+      // Even a malformed entry reserves every possible key.
+      for (const key of keys) {
+        if (index.has(key)) index.set(key, null);
+        else index.set(key, entry);
+      }
+      return entry;
+    }
+    function finish(parts) {
+      let visible = 0,
+        review = 0,
+        omitted = 0;
+      for (const e of entries) {
+        const r = e.record;
+        e.issue =
+          e.issue ||
+          (index.get(e.key) !== e
+            ? "duplicate"
+            : !r
+              ? "unreadable"
+              : r.bad
+                ? "graph"
+                : r.selected === null
+                  ? "current"
+                  : null);
+        if (e.issue) review++;
+        if (r) {
+          visible += r.visible;
+          for (const node of r.nodes.values()) if (node.text) omitted += node.text.omitted;
+        }
+      }
+      return {
+        entries,
+        index,
+        stats: { parts, records: entries.length, visible, review, omitted },
+      };
+    }
+    return { observe, finish };
+  }
+  function parse(raw) {
+    if (
+      typeof raw !== "string" ||
+      raw.length > LIMIT.bytes ||
+      new TextEncoder().encode(raw).length > LIMIT.bytes
+    )
+      fail("big");
+    const c = collector();
+    parsePart(raw, 1, budget(), c.observe);
+    return c.finish(1);
+  }
+  async function read(sources, progress = () => {}, active = () => true) {
+    if (!sources.length || sources.length > LIMIT.files) fail("zipLimit");
+    const zip = sources.some((f) => /\.zip$/i.test(f.name) || f.type === "application/zip");
+    if (zip && sources.length !== 1) fail("zipOne");
+    const files = zip ? (await ChatArchive.inspect(sources[0])).files : ChatArchive.loose(sources);
+    if (!active()) fail("zipCanceled");
+    if (files.length > LIMIT.files || files.reduce((n, f) => n + f.size, 0) > LIMIT.bytes)
+      fail("snapshotLimit");
+    const c = collector();
+    await ChatArchive.collect(files, "", progress, active, "", c.observe);
+    if (!active()) fail("zipCanceled");
+    return c.finish(files.length);
+  }
+
+  function current(r) {
+    if (!r || r.selected === null || r.bad) return [];
+    return trace(r, r.selected).rows;
+  }
+  function equal(a, b) {
+    return a.role === b.role && a.body === b.body && a.omitted === b.omitted;
+  }
+  function ancestors(r) {
+    const order = current(r);
+    return { order, slots: new Map(order.map((m, i) => [m.id, i + 1])) };
+  }
+  // Exact repeats are a reading aid only. Use a nested map so no message
+  // content can collide with a role delimiter or a special object property.
+  function repeats(r) {
+    const index = new Map();
+    if (r)
+      for (const n of r.nodes.values()) {
+        const t = n.text;
+        if (!t || t.omitted || !t.body.trim()) continue;
+        if (!index.has(t.role)) index.set(t.role, new Map());
+        const store = index.get(t.role);
+        let group = store.get(t.body);
+        if (!group) {
+          group = { count: 0, first: n.id };
+          store.set(t.body, group);
+        }
+        group.count++;
+      }
+    return (item) => (item && !item.omitted ? index.get(item.role)?.get(item.body) || null : null);
+  }
+  const empty = () => ({
+    kept: 0,
+    edited: 0,
+    notVisible: 0,
+    missing: 0,
+    newVisible: 0,
+    newKeys: 0,
+    movedOff: 0,
+    movedOn: 0,
+    newParent: 0,
+    repeated: 0,
+  });
+  function turns(a, b, keep = false) {
+    const x = ancestors(a),
+      y = ancestors(b);
+    const common = sharedPrefix(x.order, y.order);
+    let sharedWords = 0;
+    while (sharedWords < common && equal(x.order[sharedWords], y.order[sharedWords])) sharedWords++;
+    const route =
+      common < Math.min(x.order.length, y.order.length)
+        ? "branch"
+        : x.order.length < y.order.length
+          ? "longer"
+          : x.order.length > y.order.length
+            ? "cut"
+            : "same";
+    const summary = empty(),
+      rows = [];
+    const match = repeats(b);
+    function add(id, left, right) {
+      const before = left?.text || null,
+        after = right?.text || null;
+      if (!before && !after) return;
+      const oldAt = x.slots.get(id) || 0,
+        newAt = y.slots.get(id) || 0;
+      const change = before
+        ? after
+          ? equal(before, after)
+            ? "kept"
+            : "edited"
+          : right
+            ? "notVisible"
+            : "missing"
+        : left
+          ? "newVisible"
+          : "newKeys";
+      summary[change]++;
+      const off = !!(oldAt && after && !newAt);
+      const on = !!(newAt && before && !oldAt);
+      const parent = !!(before && after && left.previous !== right.previous);
+      if (off) summary.movedOff++;
+      if (on) summary.movedOn++;
+      if (parent) summary.newParent++;
+      const copy = before && change !== "kept" ? match(before) : null;
+      if (copy) summary.repeated++;
+      if (keep) rows.push({ id, before, after, oldAt, newAt, change, off, on, parent, copy });
+    }
+    if (a) for (const left of a.nodes.values()) add(left.id, left, b?.nodes.get(left.id));
+    if (b)
+      for (const right of b.nodes.values())
+        if (!a?.nodes.has(right.id)) add(right.id, undefined, right);
+    const titleChanged = !!(a && b && a.title !== b.title);
+    const kind =
+      route !== "same"
+        ? route
+        : sharedWords < common
+          ? "changed"
+          : summary.kept !== a?.visible || summary.kept !== b?.visible || summary.newParent
+            ? "side"
+            : titleChanged
+              ? "title"
+              : "same";
+    return {
+      kind,
+      summary,
+      titleChanged,
+      shared: common,
+      unchanged: sharedWords,
+      lengthA: x.order.length,
+      lengthB: y.order.length,
+      rows,
+    };
+  }
+  function compare(older, newer) {
+    const pairs = [],
+      used = new Set();
+    const counts = Object.fromEntries(classes.map((name) => [name, 0]));
+    const totals = empty();
+    let matched = 0,
+      renamed = 0;
+    function emit(a, b, issue = null) {
+      const diff = a && b && !issue ? turns(a.record, b.record) : null;
+      const kind = issue ? "check" : diff ? diff.kind : a ? "before" : "after";
+      if (diff) {
+        matched++;
+        if (diff.titleChanged) renamed++;
+        for (const key of Object.keys(totals)) totals[key] += diff.summary[key];
+      }
+      counts[kind]++;
+      pairs.push({ a, b, issue, kind, diff });
+    }
+    // Do not pair even two look-alike records unless both IDs are unique and
+    // both current paths are well-defined. Leave ambiguous entries separate.
+    for (const a of older.entries) {
+      const b = a.key !== null ? newer.index.get(a.key) : undefined;
+      if (a.issue) emit(a, null, a.issue);
+      else if (b === undefined) emit(a, null);
+      else if (!b || b.issue) emit(a, null, b ? "counterpart" : "duplicate");
+      else {
+        used.add(b);
+        emit(a, b);
+      }
+    }
+    for (const b of newer.entries)
+      if (!used.has(b)) {
+        emit(null, b, b.issue || (older.index.has(b.key) ? "counterpart" : null));
+      }
+    const stats = {
+      format: "branch-changes/1",
+      before: { ...older.stats },
+      after: { ...newer.stats },
+      matched,
+      renamed,
+      counts,
+      messages: totals,
+    };
+    return { stats, pairs };
+  }
+  // No chat title, message, node ID, filename or timestamp enters this file.
+  function report(result, details = false) {
+    if (!details) return result.stats;
+    const position = (e) => (e ? [e.file, e.number] : null);
+    return {
+      ...result.stats,
+      rows: result.pairs.map((row) => ({
+        a: position(row.a),
+        b: position(row.b),
+        kind: row.kind,
+        issue: row.issue,
+        ...(row.diff
+          ? {
+              shared: row.diff.shared,
+              unchanged: row.diff.unchanged,
+              lengthA: row.diff.lengthA,
+              lengthB: row.diff.lengthB,
+              titleChanged: row.diff.titleChanged,
+              messages: row.diff.summary,
+            }
+          : {}),
+      })),
+    };
+  }
+  function details(row) {
+    if (!row || row.issue) return [];
+    const rows = turns(row.a?.record, row.b?.record, true).rows;
+    const rank = (v) =>
+      v.off
+        ? 0
+        : v.before && v.change !== "kept"
+          ? 1
+          : v.parent
+            ? 2
+            : v.on
+              ? 3
+              : v.change !== "kept"
+                ? 4
+                : v.oldAt || v.newAt
+                  ? 5
+                  : 6;
+    return rows.sort(
+      (a, b) =>
+        rank(a) - rank(b) || (a.oldAt || a.newAt || Infinity) - (b.oldAt || b.newAt || Infinity),
+    );
+  }
+  // Fictional examples in both languages. Mapping keys persist across
+  // versions except where a visually identical line was regenerated.
+  function samples(zh = false) {
+    const t = (en, cn) => (zh ? cn : en);
+    const say = (parent, role, line) => ({
+      parent,
+      message: { author: { role }, content: { content_type: "text", parts: [line] } },
+    });
+    const ask = (line) => say(null, "user", line);
+    const tell = (line, parent = "q") => say(parent, "assistant", line);
+    function pair(after) {
+      const night = {
+        id: "board",
+        title: t("The last train", "末班车路线"),
+        current_node: after ? "pine" : "coast",
+        mapping: {
+          q: ask(
+            t(
+              "Two routes, one poster. Which stop should I feature?",
+              "两条路线共用一张海报，哪一站最适合放大？",
+            ),
+          ),
+          idea: tell(t("Use the stop with the best view after dark.", "挑夜景最好的那一站。")),
+          prompt: say(
+            "idea",
+            "user",
+            t("Write a one-line caption for the night train.", "帮我给夜班列车写一句文案。"),
+          ),
+          coast: tell(
+            t(
+              "Lantern Bay · 23:40. Watch the lighthouse from the left window.",
+              "灯塔湾 23:40，从左侧车窗看海上的灯光。",
+            ),
+            "prompt",
+          ),
+          pine: tell(
+            t(
+              "Pine Valley · 23:10. Catch the moon rising above the hills.",
+              "松谷 23:10，看月亮从山那边升起来。",
+            ),
+            "prompt",
+          ),
+        },
+      };
+      const time = {
+        conversation_id: "hall",
+        title: t("Doors open", "开门时间"),
+        current_node: "reply",
+        mapping: {
+          q: ask(t("When do the station doors open?", "候车厅几点开门？")),
+          reply: tell(
+            t("Doors open at ", "候车厅于 ") + (after ? "19:30" : "18:30") + t(".", " 开门。"),
+          ),
+        },
+      };
+      const platform = {
+        id: "track",
+        title: t("Platform number", "站台编号"),
+        current_node: after ? "rebuilt" : "old",
+        mapping: {
+          q: ask(t("Which platform for the coast?", "海岸线在哪个站台上车？")),
+          [after ? "rebuilt" : "old"]: tell(
+            t("The coast train leaves from platform 6.", "海岸线列车从 6 号站台发车。"),
+          ),
+        },
+      };
+      const notes = {
+        id: after ? "umbrella" : "bikes",
+        title: t("Station notes", "车站备忘"),
+        current_node: "reply",
+        mapping: {
+          q: ask(
+            after
+              ? t("Where is lost and found?", "失物招领处在哪里？")
+              : t("Can I store my bike?", "自行车可以寄存吗？"),
+          ),
+          reply: tell(
+            after
+              ? t("At the east gate.", "在东门。")
+              : t("There are bike lockers by the steps.", "台阶旁有自行车寄存柜。"),
+          ),
+        },
+      };
+      return after ? [platform, notes, night, time] : [night, time, platform, notes];
+    }
+    return [pair(false), pair(true)];
+  }
+  return { parse, read, compare, report, details, classes, samples };
+})();
 </script>
 <script type="application/octet-stream" id="sampleZip">UEsDBBQAAAAIAAAAIVqs7+Xf9AEAAJIEAAAWAAAAY29udmVyc2F0aW9ucy0wMDAuanNvbr2Tz24TQQzGX8Wac4o2KQVpL4g/gh6KQALBoa0qb9bJjjo7M3g8SaMoEicegBuv1yfBs5tWjZCQkICbd8f2fD9/nvOtESuOTG1eUbJLb/0SELxddgLCaD30GM3EzDMzebnyoS3JHLLQUaMHehy1yNRbkwRZShCx5JraZ+c0g1LCJY2fu4n5kimJDf5h5r72QfLWYJYucIk4DApzIjbaYB68DFXbu/BKNrFkCN2UJtpVkqnPzWlYQ+pCdi1IRwdYMSQhho5cVOCF5SRHYnsCti3xM3O52+lVGmM6EHqv/vdaMSWrTFryR4LPCFtYW+kGvS2Vg8wE0aEsAvcTtYOvIayIR5gkIaYJoG8hZhkptSf0gYuXt19/JEBmu0IHjTrc0pAzt7IBjz092oOG+IslI/vftuSNXRHomLEYw6IGYOuspwEBPdAN9tERWNGfjLy5UziuHB5I3Kv+J1a8Ds7p+gzTCpgEcFEWptX5X/gLf4rcBIbZtD6u4PbbdzjTG9QVeIEbmB3Xj8e/HwjhpbOLRYLqST2rSunbYuF9XzVmMBF0KRuX6ZC3+W+8n/GaIMcio2jrQ/aiDyUVxe/0AX0Maw+zqp6eDGDvi2ef0DkacKd73Nz3VqB6WlcnpfB52xans2ebCNKmb8LBHroy2II/Uu92lz8BUEsDBBQAAAAIAAAAIVq/ig709gEAAOwDAAAWAAAAY29udmVyc2F0aW9ucy0wMDEuanNvbrWSzWobMRDHX2XR2QSa3HwrPfZSCPSSDfHGVr2CXe1W0jZxjWHTD9txHScNDSWNTdtQSmtonBKDP2o7D9OVVj7lFSqtY5JQaMkhIIQ0M5r5/UezUgQMMQeCNJgefeN7jYtRXYQN8akn3uzwylCcdqet4/jDKx7u8/HPi9FHkALZgBCI2Rr2cvqhu6RsruX7COdBugjce3r3LR0D0jhwHOWGlFp5qB1WwGyP6BPxksIBhQSUVFoPs+RJcX5cYwVfRzC4yVQNlZJRkF5JULea0bCsaGWvIycD0dyO+m1+uquARXf0O3yhVESD6kzFFfxqqaQquYvXCTXwvwktShFllgq+Faao1aYHTf6lK95NonFDQfHX1fjH9qypfHA2bR0qBby8I0++8+PDqF+LhidxK1T9jtvvRbUn98by/GiGP63UVYa5gqWbChb/o+D2PRbVt+Llmewc6NXrxFsdvl+P+qGclONfu/K8oiBlpS0/1+X46xxMoV0N1H2DIVwwHiw/NuCm5frK+Nfs5DwMb04P8Tx21/OzbHsbhgsNK4Ej6rKBmK2uWc91LQNhinLa+wRBJ7dw2fIE9XrTE9I7GZyHEPoGs+EMQPEYTwOPQbpgYhNnMpksfWZi37GyMIW13cSPECQpE6wTlLdZylgnED4vmCCJvvyZ1T9QSwMEFAAAAAgAAAAhWvmOdx0/AAAAPwAAAAoAAABhYm91dC5qc29uq1bKyy9JVbJScstMLsnMz0vMUUgsSs7ILEtVSMsvUihJLS7JzEvXUwjJyCxWSMvMSVUA0sXZmQUFqSl6SrUAUEsBAhQDFAAAAAgAAAAhWqzv5d/0AQAAkgQAABYAAAAAAAAAAAAAAIABAAAAAGNvbnZlcnNhdGlvbnMtMDAwLmpzb25QSwECFAMUAAAACAAAACFav4oO9PYBAADsAwAAFgAAAAAAAAAAAAAAgAEoAgAAY29udmVyc2F0aW9ucy0wMDEuanNvblBLAQIUAxQAAAAIAAAAIVr5jncdPwAAAD8AAAAKAAAAAAAAAAAAAACAAVIEAABhYm91dC5qc29uUEsFBgAAAAADAAMAwAAAALkEAAAAAA==</script>
 <script id="zip">
@@ -1060,7 +1465,8 @@ const ChatArchive=(()=>{
     return {total,error};
   }
 
-  async function collect(files,phrase="",progress=()=>{},active=()=>true,mode="") {
+  async function collect(files,phrase="",progress=()=>{},active=()=>true,mode="",observe=null) {
+    if (observe && (phrase || mode)) fail("shape");
     const q=phrase.trim();
     const {total,error}=choice(files,phrase,mode);
     if(error)fail(error);
@@ -1072,7 +1478,7 @@ const ChatArchive=(()=>{
       if(result?.kind==="broken"){broken++;return false;}
       return result?.kind==="together"||mode==="any"&&result?.kind==="split";
     };
-    const counts=budget(),records=[];
+    const counts=budget(),records=[],observed=observe?budget():null;
     let processed=0,rejected=0,scanned=0,retainedBytes=0,previous=0;
     function report(source){
       ensure(active(),"zipCanceled");
@@ -1138,7 +1544,7 @@ const ChatArchive=(()=>{
         ensure(used===file.size && (file.crc===undefined || (crc^0xffffffff)>>>0===file.crc),"zipBad");
         if(!buffering)parser.finish();
         else{
-          const result=parsePart(body.join(""),source);
+          const result=parsePart(body.join(""),source,observed||budget(),observe);
           rejected+=result.rejected;
           scanned+=result.rejected+result.records.length;
           ensure(scanned<=MAX.records,"zipRecord");
@@ -1154,7 +1560,7 @@ const ChatArchive=(()=>{
       }
       report(source);
     }
-    if(!records.length)fail(terms?"scanEmpty":q?"zipNone":"noData");
+    if(!records.length && !observe)fail(terms?"scanEmpty":q?"zipNone":"noData");
     return {records,rejected,scanned,processed,...(terms?{broken}:{})};
   }
   return Object.freeze({inspect,loose,choice,collect,MAX,arrayReader});

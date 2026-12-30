@@ -1,0 +1,184 @@
+[
+  {
+    "id": "board",
+    "title": "The last train",
+    "current_node": "coast",
+    "mapping": {
+      "q": {
+        "parent": null,
+        "message": {
+          "author": {
+            "role": "user"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "Two routes, one poster. Which stop should I feature?"
+            ]
+          }
+        }
+      },
+      "idea": {
+        "parent": "q",
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "Use the stop with the best view after dark."
+            ]
+          }
+        }
+      },
+      "prompt": {
+        "parent": "idea",
+        "message": {
+          "author": {
+            "role": "user"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "Write a one-line caption for the night train."
+            ]
+          }
+        }
+      },
+      "coast": {
+        "parent": "prompt",
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "Lantern Bay · 23:40. Watch the lighthouse from the left window."
+            ]
+          }
+        }
+      },
+      "pine": {
+        "parent": "prompt",
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "Pine Valley · 23:10. Catch the moon rising above the hills."
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "conversation_id": "hall",
+    "title": "Doors open",
+    "current_node": "reply",
+    "mapping": {
+      "q": {
+        "parent": null,
+        "message": {
+          "author": {
+            "role": "user"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "When do the station doors open?"
+            ]
+          }
+        }
+      },
+      "reply": {
+        "parent": "q",
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "Doors open at 18:30."
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "track",
+    "title": "Platform number",
+    "current_node": "old",
+    "mapping": {
+      "q": {
+        "parent": null,
+        "message": {
+          "author": {
+            "role": "user"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "Which platform for the coast?"
+            ]
+          }
+        }
+      },
+      "old": {
+        "parent": "q",
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "The coast train leaves from platform 6."
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "bikes",
+    "title": "Station notes",
+    "current_node": "reply",
+    "mapping": {
+      "q": {
+        "parent": null,
+        "message": {
+          "author": {
+            "role": "user"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "Can I store my bike?"
+            ]
+          }
+        }
+      },
+      "reply": {
+        "parent": "q",
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "There are bike lockers by the steps."
+            ]
+          }
+        }
+      }
+    }
+  }
+]

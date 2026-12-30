@@ -135,13 +135,25 @@ Imported messages are shown as text. Markdown export wraps message bodies in lit
 
 每次最多扫描 64 个分卷、512 MiB 未压缩的 JSON。总量超过 64 MiB 时需先输入关键词。单文件超过 64 MiB 时，最外层必须是数组。单词组搜索包含标题和各条路径上的可见文本，命中后保留整条对话。载入上限为 64 MiB、2 万条对话、16 万个节点及 3,500 万个可见文本 UTF-16 代码单元。筛选数组还有单条大小和记录数限制，见上表。取消会保留上次内容。要扩大搜索范围，请重新选择文件。
 
+## Check two exports from a terminal
+
+Use Node.js 22 or newer. No package installation or network connection is needed. The default report contains counts. Add `--rows` to see the one-based file and conversation positions for each outcome.
+
+```sh
+node compare.cjs examples/before.json examples/after.json --rows
+node compare.cjs older.zip newer.zip --check
+node compare.cjs --before part-1.json --before part-2.json --after newer.zip
+```
+
+With `--check`, exit 0 means every conversation paired and the visible comparison found no difference. Exit 1 means a change or an unresolved entry. Invalid input and read failures exit 2 in either mode. Node 18 also works for ZIPs up to 64 MiB. Redirect standard output if you want a report file. Neither mode prints titles, IDs, filenames, dates or messages, but the counts and optional positions may themselves be sensitive.
+
 ## Development
 
-Use Node.js 18 or later and run `node --test test.cjs` from the project folder. No package installation is needed. The tests exercise the actual embedded parser, including a reverse-ordered 12,000-node chain and 100 generated trees. They also check path reconstruction across 250 generated comparisons, streaming boundaries across 300 generated arrays, ZIP member selection, checksums and cancellation. A separate per-character oracle checks masking across 750 generated selections.
+Use Node.js 18 or later and run `node --test test.cjs snapshots.test.cjs` from the project folder. No package installation is needed. The tests exercise the actual embedded parser, including a reverse-ordered 12,000-node chain and 100 generated trees. They also check path reconstruction across 250 generated comparisons, streaming boundaries across 300 generated arrays, ZIP member selection, checksums and cancellation. A separate per-character oracle checks masking across 750 generated selections.
 
 Multi-clue tests compare 900 generated forests against enumeration and exercise 12,000 alternatives sharing a 12,000-message prefix. The engine tracks the latest match for each clue at every prefix. Only the detail view computes a minimum cover over up to 256 clue subsets and checks which subsets no single path can contain.
 
-The standalone page pins its three script blocks in its Content Security Policy. After reviewing a script change, run `node pin.cjs --write`, then `node pin.cjs --check` and `node --test test.cjs`. These hashes constrain inline execution in the page. They cannot establish that the downloaded file itself is trustworthy.
+Edit the files under [src](src/). The CLI and browser share the same parser, ZIP reader and comparison code. The standalone page pins its three script blocks in its Content Security Policy. Review the change, then run `node build.cjs --write` to generate `index.html` and refresh the hashes. Commit both source and generated output. Run `node build.cjs --check`, `node pin.cjs --check` and the tests before submitting. These hashes constrain inline execution in the page. They cannot establish that the downloaded file itself is trustworthy.
 
 For an optional UI check, install Python Playwright with a browser, then run `python3 browser_test.py`. Set `TEST_ENGINE` to `chromium`, `firefox` or `webkit`. The check uses fictional conversations and blocks external requests.
 

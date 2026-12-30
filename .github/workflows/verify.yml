@@ -2,9 +2,9 @@ name: Verify and package
 on:
   push:
     branches: [main]
-    paths: [index.html, test.cjs, pin.cjs, examples/branch-reader-example.zip, examples/three-branches.json, .github/workflows/verify.yml]
+    paths: [index.html, '*.cjs', 'src/**', 'examples/**', .github/workflows/verify.yml]
   pull_request:
-    paths: [index.html, test.cjs, pin.cjs, examples/branch-reader-example.zip, examples/three-branches.json, .github/workflows/verify.yml]
+    paths: [index.html, '*.cjs', 'src/**', 'examples/**', .github/workflows/verify.yml]
   workflow_dispatch:
     inputs:
       tag:
@@ -39,7 +39,17 @@ jobs:
           git checkout --quiet --detach FETCH_HEAD
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Run the tests against the bundled page
-        run: node --test test.cjs
+        run: |
+          set -euo pipefail
+          if [[ -f build.cjs ]]; then
+            node build.cjs --check
+            node pin.cjs --check
+            node --test test.cjs snapshots.test.cjs
+            node compare.cjs examples/before.json examples/before.json --check
+          else
+            # Old release tags contain a single source file and test suite.
+            node --test test.cjs
+          fi
 
   package:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'

@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Search a ChatGPT export locally. Check whether clues appeared on the same branch, compare alternative answers, and save a masked excerpt offline.">
+<title>Branch Reader · Offline chat export viewer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect fill='%235e438e' width='48' height='48' rx='13'/%3E%3Cpath fill='none' stroke='white' stroke-width='3' d='M14 11v26m0-7C14 17 34 27 34 12'/%3E%3Cg fill='%23f0ce73'%3E%3Ccircle cx='14' cy='11' r='5'/%3E%3Ccircle cx='34' cy='11' r='5'/%3E%3Ccircle cx='14' cy='37' r='5'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+:root{--ink:#272132;--muted:#655f70;--paper:#fff;--bg:#f6f4f0;--purple:#60418f;--lav:#f3effb;--line:#e1dce3;--gold:#ffe295;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.52 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,"PingFang SC","Microsoft YaHei",sans-serif}
+h1,h2,h3,p{margin:0}body.hot{outline:4px dashed var(--purple);outline-offset:-5px}
+input,button,select{font:inherit;color:inherit;border:1px solid #d3cdd9;background:#fff;border-radius:9px;min-width:0;min-height:38px;padding:8px 12px;font-size:14px}
+button,select,summary,label{cursor:pointer}
+button{font-weight:600}button:hover:not(:disabled),select:hover{background:#f5f0fd;border-color:#9f8abb}
+button:disabled{cursor:default;opacity:.48}
+button.primary{color:white;background:var(--purple);border-color:var(--purple)}
+button.primary:hover:not(:disabled){background:#452b70}
+button.plain{border-color:transparent;color:var(--purple);background:transparent}
+input[type=checkbox]{width:15px;height:15px;min-height:0;margin:0 5px 2px 0;vertical-align:middle;accent-color:var(--purple)}
+:focus-visible{outline:3px solid #9b63ce;outline-offset:2px}
+a{color:var(--purple);text-underline-offset:3px}
+.wrap{width:min(94%,1340px);margin:auto}
+.bar,.group,.logo{display:flex;align-items:center;flex-wrap:wrap;gap:9px}.bar{justify-content:space-between}
+.meta{color:var(--muted);font-size:13px}header{background:var(--paper);border-bottom:1px solid var(--line)}
+nav{padding:12px 0;min-height:66px}.logo{font-size:20px;letter-spacing:-.5px;font-weight:700}.logo svg{width:35px}
+.head{padding-block:21px}.head h1{font-size:28px;font-weight:680;letter-spacing:-.65px}.head p{font-size:14px;color:var(--muted);margin-top:3px;max-width:740px}
+.head .group{gap:5px}
+.tag{display:inline-flex;align-items:center;gap:5px;border-radius:5px;padding:4px 8px;background:#fff0c8;color:#775112;font:600 12px var(--mono)}
+#status{padding:11px 14px;margin-bottom:13px;color:#77411c;background:#fff3d4;border-radius:9px}
+.frame{display:grid;grid-template-columns:285px minmax(0,1fr);background:white;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 2px 7px #3a203a04}
+aside{background:#fdfcfe;min-width:0;border-right:1px solid var(--line)}
+.search{padding:15px}.search h2{font-size:17px}
+#query{width:100%;margin:12px 0 5px;background:#fff}#count{margin-top:6px;font-variant-numeric:tabular-nums}
+#history{max-height:570px;overflow:auto;border-top:1px solid var(--line)}
+.entry{display:block;padding:15px;text-align:left;background:transparent;border:0;border-radius:0;border-bottom:1px solid var(--line);border-left:4px solid transparent;width:100%}
+.entry[aria-current=true]{background:#f0ebfa;border-left-color:var(--purple)}.entry strong,.entry small{display:block}
+.entry strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:620}
+.entry small{font-weight:400;font-size:12px;margin-top:6px;color:var(--muted)}.entry .where{font:12px var(--mono);color:#795a90}
+.pager{padding:10px;border-top:1px solid var(--line)}.pager button{font-size:13px;padding:6px}
+#reader{min-width:0}.detail{padding:18px 22px 14px;border-bottom:1px solid var(--line)}
+#title{font-size:22px;letter-spacing:-.4px;font-weight:650;overflow-wrap:anywhere}.detail .bar{align-items:flex-start}
+#about{margin:4px 0 0}.right{display:flex;flex-direction:column;align-items:end;gap:7px}
+#paths{background:#f9f7fd;padding:14px 22px;border-bottom:1px solid var(--line)}#paths h3{font-size:14px}
+#path{max-width:100%;flex:1;min-width:80px}#pathTag{font-size:12px;color:#563b84;font-weight:600}
+#more{margin-top:10px}.strip{display:flex;align-items:center;gap:3px;max-width:100%;overflow:hidden;flex:1;min-width:100px}
+.tick{height:8px;border-radius:3px;background:#a994c8;flex:auto;max-width:52px;min-width:2px}.tick.user{background:#f2b853}.tick.shared{background:#cdc6d4}
+#messageList{padding:0 24px;max-height:530px;overflow:auto;scrollbar-gutter:stable}
+.message{display:grid;gap:11px;grid-template-columns:30px 1fr;padding:20px 0;border-top:1px solid #ede9f1}
+.message:first-child{border:0}.message>div{min-width:0}
+.avatar{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#e9e2f7;color:#563a84;font-weight:700}
+.user .avatar{background:#faeac6;color:#7c520b}.role{font-size:14px;font-weight:650;display:flex;align-items:center;gap:8px}
+.role small{font:12px var(--mono);color:var(--muted)}.msg{margin-top:5px;white-space:pre-wrap;unicode-bidi:plaintext;overflow-wrap:anywhere;line-height:1.65;max-width:85ch}
+.msg button{display:block;margin:6px 0}
+.message.jump{background:#fffbeb}
+mark{background:#ffe395;color:inherit;border-radius:3px}.empty{padding:55px 18px;color:var(--muted);text-align:center}
+#warning{padding:10px 22px;background:#fff1dc;color:#743914;font-size:13px}
+#note{padding:12px 22px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+footer{padding:16px 0 30px;font-size:13px;color:var(--muted)}footer a{font-weight:600}
+details{max-width:830px}summary{color:var(--purple);font-weight:600}details p{margin-top:8px}
+html[lang=zh] h1,html[lang=zh] #title{letter-spacing:0}
+@media(max-width:1050px){.frame{grid-template-columns:235px minmax(0,1fr)}.right{align-items:start}.detail{padding:14px 16px}#title{font-size:19px}.wrap{width:95%}}
+@media(max-width:800px){
+ .frame{display:block}.head{padding-block:13px}.head h1{font-size:23px}aside{border-right:0;border-bottom:1px solid var(--line)}
+ #history{display:flex;max-height:112px;overflow:auto}.entry{flex:0 0 205px;padding:10px 12px;border-bottom:0;border-right:1px solid var(--line)}
+ .entry small{margin-top:4px}.search{padding:12px}#query{margin-top:7px}#messageList{padding:0 14px}.message{padding:13px 0;gap:8px}
+ #paths,#note,#warning{padding:12px}.detail{padding:12px}.detail .bar{gap:11px}
+ button,select{font-size:13px;padding:7px 10px}nav .meta{display:none}.logo{font-size:17px;gap:6px}.logo svg{width:30px}
+ #paths h3{width:100%}.head .group{gap:5px}nav{padding-block:8px;min-height:58px}
+ #title{font-size:18px}.msg{font-size:14px}.right{align-items:start;flex-direction:row;flex-wrap:wrap;gap:6px}
+}
+#compare[aria-pressed=true]{color:white;background:var(--purple);border-color:var(--purple)}
+#comparison{padding:16px 20px}
+#comparison .bar{gap:8px}
+#comparison .group{flex:1;min-width:0}
+#reference{flex:1;min-width:92px;max-width:100%}
+#splitNote{font-size:14px;margin:12px 0 5px}
+#context{color:#575061;font-size:14px;margin:10px 0 16px}
+#context p{padding:10px 12px 10px 16px;border-left:3px solid #c8bbdf;background:#faf9fc;overflow-wrap:anywhere;white-space:pre-wrap;unicode-bidi:plaintext}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 8px}
+.lane{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.lane h3.laneTitle{padding:11px 14px;font-size:14px;font-weight:650;color:#5c4087;background:#f3effb}
+.lane:last-child h3.laneTitle{background:#faf1dc;color:#684700}
+.lane .chat{padding:0 13px;max-height:520px;overflow:auto}
+.lane .message{grid-template-columns:1fr;gap:0;padding:14px 0}
+.lane .avatar{display:none}
+.lane .msg{font-size:14px}
+.lane .empty{padding:24px 12px;font-size:14px}
+#splitPager{padding-inline:0}
+@media(max-width:1000px){#comparison{padding:13px}#swap{font-size:13px}}
+@media(max-width:660px){.split{grid-template-columns:1fr}#comparison .group{flex-basis:100%}.lane .chat{max-height:355px}#splitPager .meta{order:-1;width:100%}}
+.head .tryZip{font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:1px 4px;min-height:27px}
+#selectionNote{padding:10px 14px;border-radius:10px;border:1px solid #ded4ec;background:#f6f1fd;margin-bottom:14px;font-size:14px;color:#513378}
+#archive{width:min(94vw,600px);max-height:91vh;border-radius:18px;border:1px solid var(--line);color:var(--ink);background:var(--paper);padding:23px 25px;box-shadow:0 24px 70px #2e1d4940}
+#archive::backdrop{background:#22193163;backdrop-filter:blur(3px)}
+#archive h2{font-size:21px;letter-spacing:-.4px}
+#archive h3,.phraseLabel{font-size:15px;font-weight:650}
+.archiveIcon{background:var(--lav);color:var(--purple);border-radius:10px;display:grid;place-items:center;width:39px;height:39px}
+#archiveSub{font-size:14px;margin:12px 0;color:var(--muted)}
+#demoHelp{background:#f7f2fe;border-radius:10px;padding:9px 11px}
+#demoHelp button{font-size:13px;min-height:33px;padding:6px 9px}
+#pickAll{min-height:33px;font-size:13px}
+.partLabel{margin:11px 0 5px}
+#parts{overflow:auto;max-height:clamp(110px,25vh,235px);border-radius:11px;border:1px solid var(--line)}
+#parts label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 14px;background:#fff}
+#parts label+label{border-top:1px solid var(--line)}
+#parts label:hover{background:var(--lav)}
+#parts input{width:18px;height:18px;margin:0}
+#parts b{overflow-wrap:anywhere;font:550 14px/1.45 var(--mono)}
+#parts .meta{white-space:nowrap;font-variant-numeric:tabular-nums}
+.phraseLabel{display:block;margin:18px 0 8px}
+#phrase{display:block;width:100%;font-size:16px;padding:9px 12px}
+#phraseNote{margin:7px 0 17px}
+#archive .archiveBottom{padding:15px 0 0;border-top:1px solid var(--line)}
+#archive progress{display:block;width:100%;height:10px;accent-color:var(--purple);margin:16px 0 6px}
+#failure{font-size:14px;color:#813b17;background:#fff2db;border-radius:9px;padding:10px;margin:12px 0 0}
+@media(max-width:560px){#archive{padding:17px}#archive h2{font-size:18px}#cancelRead{padding:6px 8px}.archiveIcon{width:31px;height:31px}#parts label{padding:11px 9px;gap:7px}#parts b{font-size:12px}#parts .meta{font-size:12px}.archiveBottom button{width:100%}#demoHelp{gap:5px;padding:8px}}
+@media(max-width:355px){.archiveIcon{display:none}#parts label{grid-template-columns:auto 1fr}#parts .meta{grid-column:2}}
+#clip{width:min(95vw,955px);max-width:calc(100% - 18px);max-height:94vh;overflow:auto;color:var(--ink);background:var(--paper);padding:0;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 70px #2e224033}
+#clip::backdrop{background:#22193163;backdrop-filter:blur(3px)}
+#clip>div{padding:18px 22px}
+#clip .clipTop{border-bottom:1px solid var(--line);background:#faf9fc}
+#clip h2{font-size:21px;letter-spacing:-.4px;line-height:1.2}
+#clipScope{display:block;margin-top:5px}
+#clip .clipBody{display:grid;grid-template-columns: minmax(0, .91fr) minmax(0,1.15fr);gap:26px;padding-block:20px}
+#clip .clipBar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#clip .clipFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#clip .clipInput{min-width:0}
+#clip .clipFields label,#clip h3,#clip .clipLabel{font-weight:650;font-size:14px;display:block}
+#clipFirst,#clipLast,#clipTerms{display:block;width:100%;margin-top:5px;font-size:16px;font-weight:400;line-height:1.34}
+textarea:focus-visible{outline-offset:3px}#clipTerms{border-radius:9px;min-width:0;max-width:100%;resize:vertical;font-family:var(--mono);padding:10px 12px;color:var(--ink);background:white;border:1px solid #c7bed2}
+#clip [type=number]{font-variant-numeric:tabular-nums}
+#clip .clipLabel{margin-top:17px}
+#clip .meta{margin-top:6px}
+#clipChecks{display:flex;flex-wrap:wrap;gap:6px;max-height:134px;overflow:auto;margin:5px 0 0;padding:4px 4px 4px 2px}
+#clipChecks label{font-size:13px;background:#f6f5f6;border:1px solid #e4dfea;border-radius:8px;padding:6px 10px;display:flex;align-items:center;gap:4px}
+#clipChecks label:has(:checked){color:#503373;background:var(--lav);border-color:#d7c7e7}
+#clipChecks input{margin:0 2px 0 0}
+#clip .clipResult{min-width:0;display:flex;flex-direction:column;gap:10px}
+#clipFormat{padding:5px 10px;min-height:34px}
+#clipPreview,#clipSource,#clipPlaceholder{display:block;width:100%;margin:0;flex:1;border-radius:11px;border:1px solid var(--line);min-height:clamp(305px,44vh,433px);height:100%;background:white}
+#clipSource{color:var(--ink);padding:14px;font:14px/1.55 var(--mono);white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;max-height:52vh;unicode-bidi:plaintext}
+#clipPlaceholder{color:var(--muted);padding:24px;font-size:14px;background:#fbfafc}
+#clipCounts{font-size:13px;color:#513378;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;margin-top:6px}
+#clipNotice,#clipError{font-size:13px;color:#724312;border-radius:9px;background:#fff4db;padding:9px 11px;overflow-wrap:anywhere;margin-top:10px}
+#clipError{color:#803031;background:#fff0ee}
+#clip .clipFoot{border-top:1px solid var(--line);padding-block:14px}
+#clip .clipFoot .meta{margin:0;max-width:62ch}
+#clip .clipFoot button{margin-left:auto}
+#clipSize{color:var(--muted);font:13px var(--mono)}
+@media(max-width:760px){#clip .clipBody{grid-template-columns:100%;gap:17px}#clip>div{padding:15px}#clip h2{font-size:18px}#clip .clipFoot button{width:100%}#clip .clipTop .group{min-width:0}#clip .clipBar{gap:8px}#clip .clipTop{flex-wrap:nowrap}#clipClose{padding:7px 9px}}
+
+#clues{width:100%;color:var(--purple);font-size:13px;background:var(--lav);border-color:#e3d8ee;font-weight:640;min-height:35px;margin:3px 0}
+#clues:hover{border-color:var(--purple)}
+#clueDesk{width:min(96vw,995px);max-width:calc(100vw - 14px);max-height:94vh;padding:0;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:0 22px 66px #24133438;overflow:auto}
+#clueDesk::backdrop{background:#241b3866;backdrop-filter:blur(3px)}
+.clueTop{padding:20px 24px 18px;border-bottom:1px solid var(--line);align-items:flex-start}
+.clueTop>div{flex:1;min-width:145px}
+.clueTop h2{font-size:22px;letter-spacing:-.5px;line-height:1.24;margin:0 0 5px}
+.clueBody{display:grid;grid-template-columns:285px minmax(0,1fr)}
+.clueForm{padding:21px 22px;background:#faf9fc;border-right:1px solid var(--line);min-width:0}
+.clueLabel{font-weight:655;font-size:15px}
+#clueInput,#scanClues{font:15px/1.45 var(--mono);width:100%;max-width:100%;background:white;color:var(--ink);resize:vertical;min-height:82px;border-radius:9px;border:1px solid #c6bfce;margin:9px 0 6px;padding:11px;display:block}
+#clueHelp,#clueNote{line-height:1.5}
+#runClues,#clueExamples button{display:block;width:100%;margin-top:9px}
+#runClues{margin:15px 0;min-height:41px}
+#clueExamples h3{font-size:13px;color:var(--muted);font-weight:570}
+#clueExamples button{min-height:34px;padding:6px 8px;font-size:13px;color:#513981}
+#clueNote{border-top:1px solid var(--line);margin-top:16px;padding-top:13px}
+.clueResults{padding:22px 25px;min-width:0}
+#clueNotice{font-variant-numeric:tabular-nums}
+#clueNotice.error{color:#982e24}
+#clueBrowse{margin:10px 0;display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+#clueChoose{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis;overflow:hidden;contain:paint}
+#cluePanel{overflow-wrap:anywhere}
+#clueOrigin{margin:0 0 10px}
+#cluePanel h3{font-size:20px;line-height:1.25;letter-spacing:-.2px;unicode-bidi:plaintext;margin:12px 0 11px}
+.clueVerdict{padding:14px 16px;border:1px solid #dcd1f0;background:#f5f1fc;border-radius:12px;color:#4f337d}
+.clueVerdict.joined{background:#e9f7f1;color:#205841;border-color:#c5e7d7}
+.clueVerdict strong{display:block;font-size:18px;line-height:1.35}
+.clueVerdict p{font-size:14px;line-height:1.5;margin-top:4px}
+.clueLabels{list-style:none;display:flex;flex-wrap:wrap;gap:7px 14px;padding:0;margin:17px 0 14px}
+.clueLabels li{display:flex;min-width:0;align-items:center;gap:6px;font-size:14px}
+.clueLabels b{display:block;flex-shrink:0;width:23px;text-align:center;border-radius:6px;background:var(--lav);font:650 13px/23px var(--mono);color:var(--purple)}
+.clueLabels span{unicode-bidi:plaintext;min-width:0}
+.clueLabels small{color:var(--muted)}
+.clueGrid{border:1px solid var(--line);border-radius:11px;background:#fdfcff;overflow:hidden;margin-bottom:11px}
+.clueRoute{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:7px;align-items:center;padding:10px;font-size:14px}
+.clueRoute+.clueRoute{border-top:1px solid var(--line)}
+.clueRoute>strong{font-size:14px;}
+.clueCells{display:flex;gap:5px;flex-wrap:wrap;min-width:0}
+.clueCells span{font:600 13px/26px var(--mono);padding:1px 8px;flex:1 0 30px;text-align:center;color:#635c6d;border:1px dashed #c7c0cd;border-radius:6px}
+.clueCells span.hasClue{color:#fff;border:1px solid var(--purple);background:var(--purple)}
+.clueRoute button,.clueChoice button,#clueProof button{min-height:33px;line-height:1.2;font-size:13px;padding:7px 10px}
+.clueChoice{display:flex;gap:9px;align-items:center;margin:15px 0 10px;flex-wrap:wrap}
+.clueChoice button{min-height:38px;padding-inline:14px;font-size:14px}
+#clueProof{font-size:13px;color:var(--muted);margin:13px 0 0;padding:12px 0 0;border-top:1px solid var(--line)}
+#clueProof summary{font-size:14px;font-weight:610;color:#483065}
+#clueProof p{margin:6px 0}
+#clueProof button{margin:3px 5px 3px 0}
+#clueTrail{background:#f9f7fd;display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:10px 20px;border-block:1px solid var(--line);font-size:13px}
+#clueTrail button{min-height:31px;padding:4px 9px;font-size:13px}
+#clueTrail .back{color:var(--purple);font-weight:620}
+#clueTrail .clearTrail{margin-left:auto}
+#clueTrail button[aria-pressed=true]{background:var(--purple);color:white}
+#phraseMode{width:100%;margin:0 0 7px}
+#scanClues{font-size:14px;margin-top:3px}
+@media(max-width:825px){.clueBody{grid-template-columns:239px minmax(0,1fr)}.clueForm,.clueResults,.clueTop{padding:16px}.clueRoute{grid-template-columns:70px minmax(0,1fr) auto}.clueCells{gap:3px}.clueCells span{padding:0 4px}}
+@media(max-width:670px){
+  .clueBody{display:block}.clueTop h2{font-size:18px}.clueTop{padding:14px}
+  .clueForm{padding:14px;border-right:none;border-bottom:1px solid var(--line)}
+  #clueInput{margin:6px 0;height:83px;min-height:72px;padding:8px;font-size:16px}
+  #runClues{min-height:38px;margin:11px 0 0}
+  #clueExamples{display:flex;gap:6px;flex-wrap:wrap}
+  #clueExamples h3{display:none}
+  #clueExamples button{flex:1 1 110px;font-size:12px}
+  #clueNote{margin:11px 0 0;padding-top:9px}
+  .clueResults{padding:14px;min-height:90px}
+  #cluePanel h3,.clueVerdict strong{font-size:17px}
+  .clueVerdict{padding:11px 12px}.clueRoute{grid-template-columns:1fr auto;gap:6px 13px;padding:8px 10px}
+  .clueCells{grid-column:1/-1;grid-row:2;gap:4px}
+  .clueChoice button{flex:1 1 100px}.clueLabels{margin:12px 0}
+  #clueTrail{padding:9px 12px}
+}
+@media(forced-colors:active){.clueCells span.hasClue{outline:2px solid CanvasText;outline-offset:-3px}}
+</style>
+</head>
+<body>
+<header>
+  <nav class="wrap bar">
+    <div class="logo"><svg viewBox="0 0 48 48" aria-hidden="true"><rect fill="#5e438e" width="48" height="48" rx="13"/><path fill="none" stroke="white" stroke-width="3" d="M14 11v26m0-7C14 17 34 27 34 12"/><g fill="#f0ce73"><circle cx="14" cy="11" r="5"/><circle cx="34" cy="11" r="5"/><circle cx="14" cy="37" r="5"/></g></svg>Branch Reader</div>
+    <div class="group"><span class="meta" data-t="privacy"></span><button class="plain" id="lang"></button><button id="offline" data-t="offline"></button></div>
+  </nav>
+</header>
+<main class="wrap">
+  <section class="bar head">
+    <div><h1 data-t="hero"></h1><p><span data-t="intro"></span> <button class="plain tryZip" id="tryZip" data-t="tryZip"></button></p></div>
+    <div class="group"><button class="plain" id="example" data-t="example"></button><button id="clear" data-t="clear"></button>
+      <input type="file" multiple accept=".zip,.json,application/zip,application/json" id="files" hidden>
+      <button class="primary" id="load" data-t="load"></button>
+    </div>
+  </section>
+  <div id="status" role="alert" hidden></div>
+  <p id="selectionNote" role="status" hidden></p>
+  <div class="frame">
+    <aside>
+      <div class="search">
+        <div class="bar"><h2 data-t="library"></h2><span class="tag" id="sample" data-t="sample"></span></div>
+        <input id="query" type="search" autocomplete="off" spellcheck="false" maxlength="200">
+        <button id="clues" data-t="clues" aria-haspopup="dialog" aria-controls="clueDesk"></button>
+        <p id="count" class="meta" role="status"></p>
+      </div>
+      <div id="history"></div>
+      <div class="pager bar" id="books"><button id="older">←</button><span id="bookPage" class="meta"></span><button id="newer">→</button></div>
+    </aside>
+    <section id="reader">
+      <div id="empty" class="empty"></div>
+      <div id="reading" hidden>
+        <div class="detail">
+          <div class="bar">
+            <div><h2 id="title"></h2><p id="about" class="meta"></p></div>
+            <div class="right">
+              <div class="group"><button id="excerpt" data-t="excerpt" aria-haspopup="dialog" aria-controls="clip"></button><button id="md" data-t="md"></button><button id="txt" data-t="txt"></button></div>
+              <label class="meta"><input id="withTitle" type="checkbox"><span data-t="withTitle"></span></label>
+            </div>
+          </div>
+        </div>
+        <div id="paths">
+          <div class="group">
+            <h3 data-t="path"></h3>
+            <button id="prev">←</button><select id="path"></select><button id="next">→</button>
+            <button id="compare" data-t="compare" aria-pressed="false" aria-controls="comparison"></button>
+          </div>
+          <div class="bar" id="more"><div class="strip" aria-hidden="true" id="strip"></div><span id="pathTag" role="status"></span></div>
+        </div>
+        <div id="clueTrail" hidden></div>
+        <div id="warning" role="status" hidden></div>
+        <div id="messageList" tabindex="0"></div>
+        <div class="pager bar" id="messages"><button id="up" data-t="up"></button><span class="meta" id="range"></span><button id="down" data-t="down"></button></div>
+        <section id="comparison" aria-labelledby="splitNote" hidden>
+          <div class="bar">
+            <div class="group">
+              <label class="meta" for="reference" data-t="reference"></label>
+              <button id="refPrev">←</button><select id="reference"></select><button id="refNext">→</button>
+            </div>
+            <button class="plain" id="swap" data-t="swap"></button>
+          </div>
+          <h3 id="splitNote" role="status"></h3>
+          <details id="context"><summary data-t="context"></summary><p id="contextBody"></p></details>
+          <div class="split">
+            <section class="lane"><h3 class="laneTitle" id="selectionTitle"></h3><div class="chat" tabindex="0" aria-labelledby="selectionTitle" id="selectionList"></div></section>
+            <section class="lane"><h3 class="laneTitle" id="referenceTitle"></h3><div class="chat" tabindex="0" aria-labelledby="referenceTitle" id="referenceList"></div></section>
+          </div>
+          <div id="splitPager" class="pager bar"><button id="earlier" data-t="up"></button><span class="meta" id="splitRange"></span><button id="later" data-t="down"></button></div>
+          <p class="meta" data-t="only"></p>
+        </section>
+        <p id="note" data-t="note"></p>
+      </div>
+    </section>
+  </div>
+</main>
+<footer class="wrap bar">
+  <details><summary data-t="help"></summary><p data-t="scope"></p><p data-t="limits"></p><p data-t="safety"></p></details>
+  <a href="https://github.com/DamienHarry/chat-export-branch-reader" target="_blank" rel="noopener noreferrer" data-t="repo"></a>
+</footer>
+<dialog id="clueDesk" aria-labelledby="clueHeading" aria-describedby="clueScope">
+  <div class="bar clueTop">
+    <div><h2 id="clueHeading" data-t="clueHeading"></h2><p id="clueScope" class="meta"></p></div>
+    <button id="closeClue" data-t="clipClose"></button>
+  </div>
+  <div class="clueBody">
+    <div class="clueForm">
+      <label class="clueLabel" for="clueInput" data-t="clueLabel"></label>
+      <textarea id="clueInput" rows="5" dir="auto" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="1800" aria-describedby="clueHelp"></textarea>
+      <p id="clueHelp" class="meta" data-t="clueHelp"></p>
+      <button class="primary" id="runClues" data-t="runClues"></button>
+      <div id="clueExamples" hidden>
+        <h3 data-t="clueTry"></h3>
+        <button id="apartClues" data-t="apartClues"></button>
+        <button id="sameClues" data-t="sameClues"></button>
+      </div>
+      <p id="clueNote" class="meta" data-t="clueNote"></p>
+    </div>
+    <div class="clueResults">
+      <div id="clueNotice" role="status" class="meta"></div>
+      <div id="clueBrowse" class="bar" hidden>
+        <button id="cluePrev" type="button">←</button>
+        <select id="clueChoose"></select>
+        <button id="clueNext" type="button">→</button>
+      </div>
+      <div id="cluePanel"></div>
+    </div>
+  </div>
+</dialog>
+<dialog id="clip" aria-labelledby="clipTitle" aria-describedby="clipScope">
+  <div class="clipBar clipTop">
+    <div class="group">
+      <span class="archiveIcon" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5M8 15l1-4L18 2l3 3-9 9Z"/></svg></span>
+      <div><h2 id="clipTitle" data-t="clipTitle"></h2><span class="meta" id="clipScope"></span></div>
+    </div>
+    <button class="plain" id="clipClose" data-t="clipClose"></button>
+  </div>
+  <div class="clipBody">
+    <div class="clipInput">
+      <div class="clipFields">
+        <label><span data-t="clipFirst"></span><input type="number" id="clipFirst" min="1" step="1" inputmode="numeric" autocomplete="off"></label>
+        <label><span data-t="clipLast"></span><input type="number" id="clipLast" min="1" step="1" inputmode="numeric" autocomplete="off"></label>
+      </div>
+      <p class="meta" id="clipKeep" data-t="clipKeep"></p>
+      <div id="clipChecks" role="group" aria-labelledby="clipKeep"></div>
+      <label class="clipLabel" for="clipTerms" data-t="clipTerms"></label>
+      <textarea rows="3" id="clipTerms" dir="auto" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="clipHint"></textarea>
+      <p class="meta" id="clipHint" data-t="clipHint"></p>
+      <p id="clipCounts" role="status"></p>
+      <p id="clipNotice" hidden></p>
+      <p id="clipError" hidden role="alert"></p>
+    </div>
+    <div class="clipResult">
+      <div class="clipBar">
+        <h3 data-t="clipPreview"></h3>
+        <div class="group">
+          <span id="clipSize"></span>
+          <select id="clipFormat"><option value="html">HTML</option><option value="md">Markdown</option></select>
+        </div>
+      </div>
+      <iframe id="clipPreview" sandbox="" referrerpolicy="no-referrer" hidden></iframe>
+      <pre id="clipSource" tabindex="0" hidden></pre>
+      <p id="clipPlaceholder" data-t="clipPlaceholder"></p>
+    </div>
+  </div>
+  <div class="clipBar clipFoot">
+    <p class="meta" data-t="clipPrivacy"></p>
+    <button class="primary" id="clipSave" data-t="clipSave" disabled></button>
+  </div>
+</dialog>
+<dialog id="archive" aria-labelledby="archiveTitle" aria-describedby="archiveSub">
+  <div class="bar">
+    <div class="group"><span class="archiveIcon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65" fill="none"><rect x="3" y="4" width="18" height="4" rx="1.5"/><path d="M5 8v11h14V8M9 12h6"/></svg></span><h2 id="archiveTitle" data-t="archiveTitle"></h2></div>
+    <button class="plain" id="cancelRead" data-t="cancelRead"></button>
+  </div>
+  <p id="archiveSub"></p>
+  <div id="demoHelp" class="bar" hidden><button id="tryPhrase" data-t="tryPhrase"></button><button id="saveZip" class="plain" data-t="saveZip"></button></div>
+  <div class="bar partLabel"><h3 data-t="parts"></h3><button class="plain" id="pickAll"></button></div>
+  <div id="parts" role="group"></div>
+  <label for="phraseMode" class="phraseLabel" data-t="phraseLabel"></label>
+  <select id="phraseMode">
+    <option value="" data-t="scanOne"></option>
+    <option value="together" data-t="scanSame"></option>
+    <option value="any" data-t="scanAny"></option>
+  </select>
+  <textarea id="scanClues" rows="3" dir="auto" maxlength="1800" autocomplete="off" autocapitalize="none" spellcheck="false" hidden aria-describedby="phraseNote"></textarea>
+  <input type="search" id="phrase" maxlength="200" autocomplete="off" spellcheck="false" aria-describedby="phraseNote">
+  <p class="meta" id="phraseNote" data-t="phraseNote"></p>
+  <div class="bar archiveBottom"><span id="size" class="meta" role="status"></span><button class="primary" id="importChecked"></button></div>
+  <div id="meter" hidden><progress id="progress" max="1"></progress><div id="progressText" class="meta" role="status"></div></div>
+  <p id="failure" role="alert" hidden></p>
+</dialog>
+<noscript>请启用 JavaScript。 JavaScript is required to parse your files locally.</noscript>
+<script id="engine">
+@@engine.cjs@@
+</script>
+<script type="application/octet-stream" id="sampleZip">UEsDBBQAAAAIAAAAIVqs7+Xf9AEAAJIEAAAWAAAAY29udmVyc2F0aW9ucy0wMDAuanNvbr2Tz24TQQzGX8Wac4o2KQVpL4g/gh6KQALBoa0qb9bJjjo7M3g8SaMoEicegBuv1yfBs5tWjZCQkICbd8f2fD9/nvOtESuOTG1eUbJLb/0SELxddgLCaD30GM3EzDMzebnyoS3JHLLQUaMHehy1yNRbkwRZShCx5JraZ+c0g1LCJY2fu4n5kimJDf5h5r72QfLWYJYucIk4DApzIjbaYB68DFXbu/BKNrFkCN2UJtpVkqnPzWlYQ+pCdi1IRwdYMSQhho5cVOCF5SRHYnsCti3xM3O52+lVGmM6EHqv/vdaMSWrTFryR4LPCFtYW+kGvS2Vg8wE0aEsAvcTtYOvIayIR5gkIaYJoG8hZhkptSf0gYuXt19/JEBmu0IHjTrc0pAzt7IBjz092oOG+IslI/vftuSNXRHomLEYw6IGYOuspwEBPdAN9tERWNGfjLy5UziuHB5I3Kv+J1a8Ds7p+gzTCpgEcFEWptX5X/gLf4rcBIbZtD6u4PbbdzjTG9QVeIEbmB3Xj8e/HwjhpbOLRYLqST2rSunbYuF9XzVmMBF0KRuX6ZC3+W+8n/GaIMcio2jrQ/aiDyUVxe/0AX0Maw+zqp6eDGDvi2ef0DkacKd73Nz3VqB6WlcnpfB52xans2ebCNKmb8LBHroy2II/Uu92lz8BUEsDBBQAAAAIAAAAIVq/ig709gEAAOwDAAAWAAAAY29udmVyc2F0aW9ucy0wMDEuanNvbrWSzWobMRDHX2XR2QSa3HwrPfZSCPSSDfHGVr2CXe1W0jZxjWHTD9txHScNDSWNTdtQSmtonBKDP2o7D9OVVj7lFSqtY5JQaMkhIIQ0M5r5/UezUgQMMQeCNJgefeN7jYtRXYQN8akn3uzwylCcdqet4/jDKx7u8/HPi9FHkALZgBCI2Rr2cvqhu6RsruX7COdBugjce3r3LR0D0jhwHOWGlFp5qB1WwGyP6BPxksIBhQSUVFoPs+RJcX5cYwVfRzC4yVQNlZJRkF5JULea0bCsaGWvIycD0dyO+m1+uquARXf0O3yhVESD6kzFFfxqqaQquYvXCTXwvwktShFllgq+Faao1aYHTf6lK95NonFDQfHX1fjH9qypfHA2bR0qBby8I0++8+PDqF+LhidxK1T9jtvvRbUn98by/GiGP63UVYa5gqWbChb/o+D2PRbVt+Llmewc6NXrxFsdvl+P+qGclONfu/K8oiBlpS0/1+X46xxMoV0N1H2DIVwwHiw/NuCm5frK+Nfs5DwMb04P8Tx21/OzbHsbhgsNK4Ej6rKBmK2uWc91LQNhinLa+wRBJ7dw2fIE9XrTE9I7GZyHEPoGs+EMQPEYTwOPQbpgYhNnMpksfWZi37GyMIW13cSPECQpE6wTlLdZylgnED4vmCCJvvyZ1T9QSwMEFAAAAAgAAAAhWvmOdx0/AAAAPwAAAAoAAABhYm91dC5qc29uq1bKyy9JVbJScstMLsnMz0vMUUgsSs7ILEtVSMsvUihJLS7JzEvXUwjJyCxWSMvMSVUA0sXZmQUFqSl6SrUAUEsBAhQDFAAAAAgAAAAhWqzv5d/0AQAAkgQAABYAAAAAAAAAAAAAAIABAAAAAGNvbnZlcnNhdGlvbnMtMDAwLmpzb25QSwECFAMUAAAACAAAACFav4oO9PYBAADsAwAAFgAAAAAAAAAAAAAAgAEoAgAAY29udmVyc2F0aW9ucy0wMDEuanNvblBLAQIUAxQAAAAIAAAAIVr5jncdPwAAAD8AAAAKAAAAAAAAAAAAAACAAVIEAABhYm91dC5qc29uUEsFBgAAAAADAAMAwAAAALkEAAAAAA==</script>
+<script id="zip">
+@@archive.cjs@@
+</script>
+<script>
+@@reader.js@@
+</script>
+</body>
+</html>

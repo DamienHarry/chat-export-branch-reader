@@ -1,0 +1,184 @@
+[
+  {
+    "id": "track",
+    "title": "站台编号",
+    "current_node": "rebuilt",
+    "mapping": {
+      "q": {
+        "parent": null,
+        "message": {
+          "author": {
+            "role": "user"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "海岸线在哪个站台上车？"
+            ]
+          }
+        }
+      },
+      "rebuilt": {
+        "parent": "q",
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "海岸线列车从 6 号站台发车。"
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "umbrella",
+    "title": "车站备忘",
+    "current_node": "reply",
+    "mapping": {
+      "q": {
+        "parent": null,
+        "message": {
+          "author": {
+            "role": "user"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "失物招领处在哪里？"
+            ]
+          }
+        }
+      },
+      "reply": {
+        "parent": "q",
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "在东门。"
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "board",
+    "title": "末班车路线",
+    "current_node": "pine",
+    "mapping": {
+      "q": {
+        "parent": null,
+        "message": {
+          "author": {
+            "role": "user"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "两条路线共用一张海报，哪一站最适合放大？"
+            ]
+          }
+        }
+      },
+      "idea": {
+        "parent": "q",
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "挑夜景最好的那一站。"
+            ]
+          }
+        }
+      },
+      "prompt": {
+        "parent": "idea",
+        "message": {
+          "author": {
+            "role": "user"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "帮我给夜班列车写一句文案。"
+            ]
+          }
+        }
+      },
+      "coast": {
+        "parent": "prompt",
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "灯塔湾 23:40，从左侧车窗看海上的灯光。"
+            ]
+          }
+        }
+      },
+      "pine": {
+        "parent": "prompt",
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "松谷 23:10，看月亮从山那边升起来。"
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "conversation_id": "hall",
+    "title": "开门时间",
+    "current_node": "reply",
+    "mapping": {
+      "q": {
+        "parent": null,
+        "message": {
+          "author": {
+            "role": "user"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "候车厅几点开门？"
+            ]
+          }
+        }
+      },
+      "reply": {
+        "parent": "q",
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "候车厅于 19:30 开门。"
+            ]
+          }
+        }
+      }
+    }
+  }
+]
