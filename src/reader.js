@@ -2,7 +2,8 @@
 const $=id=>document.getElementById(id);
 const pageSource="<!doctype html>\n"+document.documentElement.outerHTML;
 const snapshotLink=/^#(rewind|rewritten|echo|claude)(-zh)?$/.exec(location.hash);
-let zh=snapshotLink ? !!snapshotLink[2] : ["#clues-zh","#three-zh","#zh"].includes(location.hash)||/^zh/i.test(navigator.language);
+const maskLink=/^#mask(-zh)?$/.exec(location.hash);
+let zh=maskLink ? !!maskLink[1] : snapshotLink ? !!snapshotLink[2] : ["#clues-zh","#three-zh","#zh"].includes(location.hash)||/^zh/i.test(navigator.language);
 const labels={
  fileOrder:["File order","文件顺序"],
  orderNote:["No parent links. Showing file order only. Alternative replies may be adjacent. Multi-clue and version checks skip this list.","缺少上级关系，仅按文件顺序显示。不同版本的回答可能相邻。多线索和版本对比会跳过这份列表。"],
@@ -44,7 +45,12 @@ const labels={
  clipFirst:["First message #","起始消息编号"],clipLast:["Last message #","结束消息编号"],
  clipKeep:["Keep checked messages only · up to 40","仅保留勾选的消息，最多 40 条"],
  clipTerms:["Words to hide (optional)","要隐藏的词（选填）"],
- clipHint:["One exact phrase per line, up to 32. Case matters. Overlapping matches share one ⟦…⟧.","每行一个词组，最多 32 行。区分大小写，重叠的匹配会合并为一个 ⟦…⟧。"],
+ clipHint:["One phrase per line, up to 32. Exact matches are hidden first. Review other spellings below.","每行一个词组，最多 32 行。先隐藏完全一致的内容，再核对下方提示的其他写法。"],
+ clipMore:["Mask variants too","一并遮盖变体"],clipExact:["Keep exact only","仅遮盖完全匹配项"],
+ clipCheck:["Choose before saving","保存前请先选择"],clipChecked:["Extra masking on","已一并遮盖变体"],
+ clipLiteral:["Variants may remain visible","变体可能仍然可见"],
+ clipMissing:["The extra check is unavailable","无法完成额外检查"],
+ clipFallback:["This browser or text cannot be checked for variants. Review the whole preview before saving with exact matches only.","当前浏览器或文本无法检查变体。请核对完整预览，再决定是否仅遮盖完全匹配的内容。"],
  clipPreview:["File preview","文件预览"],clipSave:["↓ Save excerpt","↓ 保存摘录"],
  clipPlaceholder:["The preview appears here when the selection is valid.","选好有效范围后，这里会显示文件预览。"],
  clipPrivacy:["Text only. No title, IDs or attachments. Private details can remain in the text. Check the entire preview before sharing.","仅导出正文，不附标题、编号或附件。正文仍可能包含隐私，请在分享前核对完整预览。"],
@@ -54,7 +60,7 @@ const labels={
  clipLong:["Keep less text, up to 100,000 UTF-16 units.","请缩小范围，所选正文上限为 10 万个 UTF-16 代码单元。"],
  clipEmpty:["Keep at least one message with text.","请至少勾选一条含正文的消息。"],
  clipControl:["Remove messages or phrases with unsupported control characters or invalid Unicode.","请排除含不支持的控制字符或无效 Unicode 的消息或词组。"],
- clipNotice:["Check spelling and letter case. Nothing was hidden for these entries","请核对拼写和大小写，下列词组没有匹配到任何内容"],
+ clipNotice:["No exact match for these entries","下列词组没有完全一致的匹配项"],
  clipTermsError:["Use at most 32 phrases of 256 characters each (8,256 total).","最多 32 个词组，每个不超过 256 个字符，总计不超过 8,256 个字符。"],
 
 archiveTitle:["Choose conversation files","选择对话文件"],
@@ -722,6 +728,7 @@ function drawSplitPage(){
   $("later").disabled=splitStart+perSide>=length;
 }
 let clipRows=null,clipSkip=new Set(),clipDraft=null,clipTimer=null;
+let clipChoice=null,reviewKey=null;
 function previewFrame() {
   const frame=el("iframe");
   frame.id="clipPreview";frame.hidden=true;
@@ -740,13 +747,18 @@ function clearDraft(replaceHTML=false) {
   frame.onload=null;
   if(!replaceHTML&&frame.hasAttribute("srcdoc"))frame.replaceWith(previewFrame());
   $("clipSource").textContent=$("clipSize").textContent=$("clipCounts").textContent="";
+  reviewKey=null;
+  $("clipReview").hidden=true;
+  $("reviewTitle").textContent=$("reviewDetail").textContent=$("reviewWhere").textContent="";
+  $("clipMore").setAttribute("aria-pressed","false");
+  $("clipExact").setAttribute("aria-pressed","false");
   $("clipNotice").hidden=$("clipError").hidden=true;
   $("clipNotice").textContent=$("clipError").textContent="";
   $("clipPlaceholder").hidden=false;
 }
 function forgetExcerpt(){
   clearDraft();
-  clipRows=null;clipSkip.clear();
+  clipRows=null;clipChoice=null;clipSkip.clear();
   $("clipFirst").value=$("clipLast").value=$("clipTerms").value="";
   $("clipChecks").replaceChildren();$("clipScope").textContent="";
 }
@@ -761,17 +773,53 @@ function clipWarning(e) {
 }
 function readExcerpt(){
   if(!clipRows||clipRows!==pathRows||!$("clip").open)throw Error("clipRange");
-  const doc=prepareExcerpt(clipRows,$("clipFirst").valueAsNumber,$("clipLast").valueAsNumber,clipSkip,$("clipTerms").value);
+  const first=$("clipFirst").valueAsNumber, last=$("clipLast").valueAsNumber;
+  const terms=$("clipTerms").value;
+  const review=reviewMasks(clipRows,first,last,clipSkip,terms);
+  const key=JSON.stringify([first,last,[...clipSkip],terms]);
+  const choice=clipChoice?.key===key ? clipChoice.mode : null;
+  const useMore=choice==="more" && !!review.more;
+  const doc=useMore ? review.more : review.exact;
+  const needsChoice=!!review.more || review.unavailable;
+  const allowed=!needsChoice || useMore || choice==="exact";
   const format=$("clipFormat").value;
-  return {doc,format,text:excerptFile(doc,zh,format)};
+  return {doc,format,text:excerptFile(doc,zh,format),review,key,choice,allowed};
+}
+function showReview({review,choice,key}){
+  if(!review.more && !review.unavailable)return;
+  const {additional,positions,locations,unavailable}=review;
+  const more=choice==="more" && !unavailable;
+  const places=positions.map(n=>{
+    const lines=locations.filter(item=>item.n===n).map(r=>r.from===r.to?r.from:r.from+"–"+r.to);
+    if(!lines.length)return "";
+    const numbers=[...new Set(lines)].join(zh?"、":", ");
+    return zh?"#"+n+" 原文第 "+numbers+" 行":
+      "#"+n+" · source line"+(/[,–]/.test(numbers)?"s ":" ")+numbers;
+  }).filter(Boolean).join("  /  ")+(additional>locations.length?" …":"");
+  reviewKey=key;
+  $("clipReview").hidden=false;
+  $("clipReview").classList.toggle("chosen",more);
+  $("clipMore").hidden=unavailable;
+  $("clipMore").setAttribute("aria-pressed",String(more));
+  $("clipExact").setAttribute("aria-pressed",String(choice==="exact"));
+  $("reviewTitle").textContent=t(unavailable?"clipMissing":more?"clipChecked":choice==="exact"?"clipLiteral":"clipCheck");
+  $("reviewWhere").hidden=unavailable;
+  $("reviewWhere").textContent=unavailable?"":(zh?"额外 "+additional+" 处":additional+" more "+(additional===1?"place":"places"))+" · "+places;
+  $("reviewDetail").textContent=unavailable?t("clipFallback"):zh?
+    "已检查大小写、全半角、换行及部分不可见字符。可能误遮或遗漏，请核对完整预览。":
+    "Checked case, width, line breaks and some invisible characters. Other spellings can slip through. Review the full preview for missed or unintended matches.";
 }
 function previewExcerpt() {
   if(!$("clip").open){clearDraft();return;}
   clearDraft($("clipFormat").value==="html");
   try{
-    const {doc:{messages,hits},format,text}=readExcerpt();
+    const state=readExcerpt();
+    const {doc:{messages,hits},format,text,key,allowed}=state;
+    showReview(state);
+    const counts=hits.length===1?(zh?"完全匹配 "+hits[0]+" 处":hits[0]+" exact match"+(hits[0]===1?"":"es")):
+      hits.length?(zh?"各词完全匹配次数 ":"Exact matches in order  ")+hits.join(" / "):(zh?"未设置隐藏词":"No masking terms");
     $("clipCounts").textContent=(zh?"保留 "+messages.length+" 条正文":messages.length+" message"+(messages.length===1?"":"s"))+
-      (hits.length?(zh?" · 各词命中次数 ":" · Matches in order  ")+hits.join(" / "):(zh?" · 未设置隐藏词":" · No masking terms"));
+      " · "+counts;
     const missing=hits.flatMap((count,i)=>count?[]:[i+1]);
     if(missing.length) {
       $("clipNotice").textContent=t("clipNotice")+" · "+missing.map(n=>"#"+n).join(", ");
@@ -780,7 +828,7 @@ function previewExcerpt() {
     $("clipSize").textContent=readableSize(new Blob([text]).size);
     function ready(){
       $("clipPlaceholder").hidden=true;
-      clipDraft={text,format};$("clipSave").disabled=false;
+      clipDraft={text,format,key,allowed};$("clipSave").disabled=!allowed;
     }
     if(format==="html") {
       const frame=previewFrame();
@@ -797,6 +845,7 @@ function previewExcerpt() {
   }catch(e){clearDraft();clipWarning(e);}
 }
 function updateChecks(){
+  clipChoice=null;
   $("clipChecks").replaceChildren();
   if(!$("clip").open){clearDraft();return;}
   const first=$("clipFirst").valueAsNumber,last=$("clipLast").valueAsNumber;
@@ -804,8 +853,9 @@ function updateChecks(){
     const range=excerptWindow(clipRows,first,last);
     range.forEach((msg,i)=>{
       const n=first+i,opt=el("label"),box=el("input");
-      box.type="checkbox";box.disabled=!msg.body.trim();box.checked=!box.disabled&&!clipSkip.has(n);box.value=String(n);
+      box.type="checkbox";box.autocomplete="off";box.disabled=!msg.body.trim();box.checked=!box.disabled&&!clipSkip.has(n);box.value=String(n);
       box.onchange=()=>{
+        clipChoice=null;
         if(box.checked)clipSkip.delete(n);else clipSkip.add(n);
         previewExcerpt();
       };
@@ -815,9 +865,10 @@ function updateChecks(){
   }catch(e){clearDraft();clipWarning(e);}
 }
 $("excerpt").onclick=()=>openExcerpt();
-function openExcerpt(witness=null){
+function openExcerpt(witness=null,terms=""){
   if(!pathRows.length||$("clip").open||$("archive").open)return;
   forgetExcerpt();clipRows=pathRows;
+  $("clipTerms").value=terms;
   const size=pathRows.length;
   let target=hitIndex>=0?hitIndex:Math.min(size-1,comparing?splitView.shared+splitStart:start+perView-1);
   if(pathRows[target].role==="user"&&pathRows[target+1]?.role==="assistant")target++;
@@ -838,13 +889,32 @@ function openExcerpt(witness=null){
 }
 $("clipFirst").oninput=$("clipLast").oninput=updateChecks;
 $("clipFormat").onchange=previewExcerpt;
-$("clipTerms").oninput=()=>{clearDraft();clipTimer=setTimeout(previewExcerpt,140);};
+$("clipTerms").oninput=()=>{clipChoice=null;clearDraft();clipTimer=setTimeout(previewExcerpt,140);};
+for(const [id,mode] of [["clipMore","more"],["clipExact","exact"]]){
+  $(id).onclick=()=>{
+    if($("clipReview").hidden)return;
+    clipChoice=reviewKey ? {key:reviewKey,mode} : null;
+    previewExcerpt();
+    if(!$(id).hidden)$(id).focus({preventScroll:true});
+  };
+}
 $("clipSave").onclick=()=>{
-  if(!clipDraft)return;
+  if(!clipDraft?.allowed)return;
+  // A browser can restore a checkbox without firing its change handler.
+  // Reconcile the visible selection before writing a single byte.
+  let restored=false;
+  for(const box of $("clipChecks").querySelectorAll("input")){
+    const n=Number(box.value);
+    if(!box.disabled && box.checked===clipSkip.has(n)){
+      if(box.checked)clipSkip.delete(n);else clipSkip.add(n);
+      restored=true;
+    }
+  }
+  if(restored){clipChoice=null;previewExcerpt();return;}
   try{
-    const {text,format}=readExcerpt();
+    const {text,format,key,allowed}=readExcerpt();
     // A restored field can change without emitting an input event. Require a fresh preview in that case.
-    if(text!==clipDraft.text||format!==clipDraft.format){previewExcerpt();return;}
+    if(!allowed||key!==clipDraft.key||text!==clipDraft.text||format!==clipDraft.format){previewExcerpt();return;}
     download(text,format==="md"?"text/markdown;charset=utf-8":"text/html;charset=utf-8","conversation-excerpt."+format);
   }catch(e){clearDraft();clipWarning(e);}
 };
@@ -901,8 +971,19 @@ document.addEventListener("drop",e=>{
   }
 });
 /* CHANGE VIEW */
+function maskExample(){
+  const line=(role,body,parent)=>({parent,message:{author:{role},content:{content_type:"text",parts:[body]}}});
+  const chat={title:"A pickup sign",current_node:"answer",mapping:{
+    question:line("user","Can I share the pickup plan for Lantern Bay?",null),
+    answer:line("assistant","The sign reads ＬＡＮＴＥＲＮ　ＢＡＹ.\nThe ticket wraps onto two lines, Lantern\nBay.\nThe receipt says Lan\u200btern Bay.\nMeet at Gate 7.","question")
+  }};
+  reset(parsePart(JSON.stringify([chat])).records,true);
+  openExcerpt(null,"Lantern Bay");
+}
 translate();
-if(snapshotLink){
+if(maskLink){
+  maskExample();
+}else if(snapshotLink){
   sample();
   SnapUI.open(snapshotLink[1]);
 }else if(["#three","#three-zh"].includes(location.hash)){

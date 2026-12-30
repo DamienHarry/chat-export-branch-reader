@@ -147,6 +147,16 @@ textarea:focus-visible{outline-offset:3px}#clipTerms{border-radius:9px;min-width
 #clipCounts{font-size:13px;color:#513378;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;margin-top:6px}
 #clipNotice,#clipError{font-size:13px;color:#724312;border-radius:9px;background:#fff4db;padding:9px 11px;overflow-wrap:anywhere;margin-top:10px}
 #clipError{color:#803031;background:#fff0ee}
+#clipReview{border:1px solid #dec487;border-radius:12px;background:#fff8e9;color:#5d3b10;margin-top:12px;padding:13px 14px;font-size:13px}
+#clipReview.chosen{background:#eff9f5;border-color:#addbcf;color:#14594b}
+#clipReview h3{color:inherit;font-size:14px}
+#clipReview p{margin-top:5px;overflow-wrap:anywhere}
+#clipReview #reviewWhere{font-weight:600;font-variant-numeric:tabular-nums}
+#clipReview .choices{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+#clipReview button{padding:7px 10px;font-size:13px;background:white;color:var(--ink);border-color:#bab0c5;flex:1 1 auto}
+#clipReview button:hover{border-color:var(--purple);box-shadow:inset 0 0 0 1px var(--purple)}
+#clipReview button[aria-pressed=true]{background:#245d55;color:white;border-color:#245d55}
+#clipReview #clipExact[aria-pressed=true]{background:#71430d;border-color:#71430d}
 #clip .clipFoot{border-top:1px solid var(--line);padding-block:14px}
 #clip .clipFoot .meta{margin:0;max-width:62ch}
 #clip .clipFoot button{margin-left:auto}
@@ -357,6 +367,15 @@ textarea:focus-visible{outline-offset:3px}#clipTerms{border-radius:9px;min-width
       <p class="meta" id="clipHint" data-t="clipHint"></p>
       <p id="clipCounts" role="status"></p>
       <p id="clipNotice" hidden></p>
+      <div id="clipReview" hidden role="group" aria-labelledby="reviewTitle" aria-describedby="reviewWhere reviewDetail">
+        <h3 id="reviewTitle" aria-live="polite"></h3>
+        <p id="reviewWhere"></p>
+        <p id="reviewDetail"></p>
+        <div class="choices">
+          <button type="button" id="clipMore" aria-pressed="false" data-t="clipMore"></button>
+          <button type="button" id="clipExact" aria-pressed="false" data-t="clipExact"></button>
+        </div>
+      </div>
       <p id="clipError" hidden role="alert"></p>
     </div>
     <div class="clipResult">

@@ -7,8 +7,8 @@ const vm=require("node:vm");
 const html=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
 new vm.Script(html.split("<script>")[1].split("</script>")[0]);
 const core=html.split('<script id="engine">')[1].split("</script>")[0];
-const {parsePart,trace,examples,transcript,matching,findBranch,sharedPrefix,budget,fence,splitPaths,adjacentReference,prepareExcerpt,excerptFile}=vm.runInNewContext(
-  core+";({parsePart,trace,examples,transcript,matching,findBranch,sharedPrefix,budget,fence,splitPaths,adjacentReference,prepareExcerpt,excerptFile})"
+const {parsePart,trace,examples,transcript,matching,findBranch,sharedPrefix,budget,fence,splitPaths,adjacentReference,prepareExcerpt,excerptFile,reviewMasks}=vm.runInNewContext(
+  core+";({parsePart,trace,examples,transcript,matching,findBranch,sharedPrefix,budget,fence,splitPaths,adjacentReference,prepareExcerpt,excerptFile,reviewMasks})"
 );
 const msg=(parent,role,body)=>({parent,message:{author:{role},content:{content_type:"text",parts:[body]}}});
 const read=raw=>parsePart(JSON.stringify(raw)).records[0];
@@ -658,4 +658,103 @@ test("standalone CSP permits only the three exact reader scripts across LF or CR
   const changed=html.replace("function parsePart(","function  parsePart(");
   assert.notEqual(pin(changed),changed);
   assert.throws(()=>pin(html+"<script></script>"));
+});
+
+const spellings=(lines,terms,omit=[])=>reviewMasks(
+  lines.map((body,i)=>({role:i%2?"assistant":"user",body,id:"DO_NOT_INCLUDE",title:"OMIT"})),
+  1,lines.length,new Set(omit),terms);
+
+test("four spellings across two messages keep one exact and three hidden variants separate",()=>{
+  const rows=["Meet at Lantern Bay","ＬＡＮＴＥＲＮ　ＢＡＹ / Lantern\nBay / Lan\u200btern Bay. Gate 7."];
+  const plan=spellings(rows,"Lantern Bay");
+  assert.deepEqual(plan.exact,excerpt(rows,"Lantern Bay"));
+  assert.equal(plan.exact.messages[1].body,rows[1]);
+  assert.equal(plan.additional,3);
+  assert.deepEqual([...plan.positions],[2]);
+  assert.equal(plan.more.messages[1].body,"⟦…⟧ / ⟦…⟧ / ⟦…⟧. Gate 7.");
+  for(const zh of [true,false])for(const format of ["md","html"]){
+    const file=excerptFile(plan.more,zh,format);
+    assert.doesNotMatch(file,/Lan|Bay|Ｌ|DO_NOT_INCLUDE|OMIT|positions|additional/);
+    assert.match(file,/Gate 7/);
+  }
+});
+test("compatibility forms, combining marks and emoji mask whole source clusters",()=>{
+  const plan=spellings(["🪶 CAFE\u0301 · ﬃ · STRAẞE · 苏州\t  \n南 · ς · ①!"],"Café\nffi\nstrasse\n苏州 南\nΣ\n1");
+  assert.equal(plan.more.messages[0].body,"🪶 ⟦…⟧ · ⟦…⟧ · ⟦…⟧ · ⟦…⟧ · ⟦…⟧ · ⟦…⟧!");
+  assert.equal(plan.additional,6);
+  assert.equal(spellings(["I like Café."],"Cafe").more,null);
+  assert.equal(spellings(["family 👩‍🔬, 👩"],"👩").more.messages[0].body,"family ⟦…⟧, ⟦…⟧");
+  assert.equal(spellings(["Ⅳ and Ⅳ"],"i").more.messages[0].body,"⟦…⟧ and ⟦…⟧");
+});
+test("literal and broader matches are unioned on the original, never a replacement token",()=>{
+  const plan=spellings(["FooBaz · ABCD · ABC · BAZ · New\u2060ton · cc"],"Baz\nfoobaz\nAB\nbcD\nBAZ\nNewton\nc\n⟦…⟧Baz");
+  assert.equal(plan.exact.messages[0].body,"Foo⟦…⟧ · ⟦…⟧CD · ⟦…⟧C · ⟦…⟧ · New\u2060ton · ⟦…⟧");
+  assert.equal(plan.more.messages[0].body,"⟦…⟧ · ⟦…⟧ · ⟦…⟧ · ⟦…⟧ · ⟦…⟧ · ⟦…⟧");
+  assert.equal(spellings(["ab"],"a\n⟦…⟧B").more,null);
+  assert.equal(spellings(["a a"],"\u200b").more,null);
+  assert.equal(spellings(["Áa\u0301"],"a").more,null);
+});
+test("ignore omitted rows, never bridge messages, never bypass the excerpt limits",()=>{
+  const rows=["Lantern","Bay","LANTERN BAY","lantern bay","\t"];
+  const plan=spellings(rows,"Lantern Bay",[3]);
+  assert.deepEqual([...plan.positions],[4]);
+  assert.deepEqual(Array.from(plan.more.messages,m=>m.body),["Lantern","Bay","⟦…⟧"]);
+  assert.equal(spellings(rows,"Lantern Bay",[3,4]).more,null);
+  assert.equal(spellings(rows,"").more,null);
+  assert.throws(()=>spellings(["x\u202e"],"x"),/clipControl/);
+  assert.throws(()=>spellings(["a".repeat(100001)],"a"),/clipLong/);
+  assert.throws(()=>spellings(["a"],"x\n".repeat(33)),/clipTerms/);
+});
+test("cluster boundaries across windows, fallback and very long compatible forms",()=>{
+  const check=(before,term,fragment)=>{
+    const prefix="X".repeat(before),suffix="🥭".repeat(20);
+    const plan=spellings([prefix+fragment+suffix],term);
+    assert.equal(plan.more.messages[0].body,prefix+"⟦…⟧"+suffix);
+  };
+  for(let start=2043;start<=2049;start++){
+    check(start,"é","E\u0301");
+    check(start,"🪐A","🪐a");
+    check(start,"👩","👩‍🔬");
+  }
+  const unavailable=vm.runInNewContext(core+";reviewMasks",{Intl:{}});
+  assert.equal(unavailable([{role:"user",body:"𝒜bc"}],1,1,new Set(),"abc").unavailable,true);
+  const huge=spellings(["\ufdfa".repeat(24000)],"x");
+  assert.equal(huge.unavailable,true);
+  assert.equal(huge.more,null);
+  assert.equal(huge.exact.messages[0].body,"\ufdfa".repeat(24000));
+});
+test("a thousand selections agree with a per-character oracle on ASCII and full-width letters",()=>{
+  let seed=2701;
+  function pick(n){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n;}
+  const word=n=>Array.from({length:n},()=>"abcABCＡＢＣ"[pick(9)]).join("");
+  const fold=s=>s.normalize("NFKC").toLowerCase();
+  for(let n=0;n<1000;n++){
+    const line=word(pick(58)+1),terms=Array.from({length:pick(6)+1},()=>word(pick(4)+1));
+    const plan=spellings([line],terms.join("\n"));
+    const exact=new Set(),all=new Set();
+    for(let i=0;i<line.length;i++)for(const t of terms){
+      if(fold(line).startsWith(fold(t),i))for(let j=i;j<i+t.length;j++){
+        all.add(j);
+        if(line.startsWith(t,i))exact.add(j);
+      }
+    }
+    let body="",extra=0;
+    for(let i=0;i<line.length;i++){
+      if(!all.has(i))body+=line[i];
+      else if(!all.has(i-1))body+="⟦…⟧";
+      if(all.has(i)&&!exact.has(i)&&(!all.has(i-1)||exact.has(i-1)))extra++;
+    }
+    assert.equal(plan.additional,extra);
+    assert.equal((plan.more||plan.exact).messages[0].body,body);
+  }
+});
+
+test("line references use original positions, omit excluded text and stop after six ranges",()=>{
+  const plan=spellings(["LANTERN BAY","LANTERN BAY\nwrap Lantern\n Bay.\nLan\u200dtern Bay","lantern bay","a"],"Lantern Bay",[1]);
+  assert.deepEqual(Array.from(plan.locations,r=>[r.n,r.from,r.to]),[[2,1,1],[2,2,3],[2,4,4],[3,1,1]]);
+  assert.equal(plan.additional,4);
+  const many=spellings(["SECRET\n".repeat(20000).slice(0,98000)],"secret");
+  assert.equal(many.additional,14000);
+  assert.deepEqual(Array.from(many.locations,r=>r.from),[1,2,3,4,5,6]);
+  assert.doesNotMatch(JSON.stringify(many.locations),/SECRET/i);
 });

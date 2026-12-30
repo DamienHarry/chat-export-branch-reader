@@ -105,6 +105,9 @@ def main():
             get("#clipTerms").fill("Lantern\nSEA CLIFFS")
             expect(get("#clipNotice")).to_contain_text("#2")
             expect(get("#clipCounts")).to_contain_text("1 / 0")
+            expect(get("#clipReview")).to_be_visible()
+            expect(get("#clipSave")).to_be_disabled()
+            click("#clipExact")
             get("#clipFormat").select_option("md")
             saved=receive("#clipSave").decode()
             assert saved==get("#clipSource").text_content() and "first-time" in saved

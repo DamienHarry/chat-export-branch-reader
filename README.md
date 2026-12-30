@@ -2,7 +2,7 @@
 
 **Where did that answer go?** Compare ChatGPT or Claude account exports, recover a reply from another branch and see which words changed. One offline HTML file. Your conversations stay on your device.
 
-[**Try ChatGPT**](https://damienharry.github.io/chat-export-branch-reader/#rewind) · [**Try Claude and ChatGPT**](https://damienharry.github.io/chat-export-branch-reader/#claude) · [Open your files](https://damienharry.github.io/chat-export-branch-reader/) · [Command line](#check-two-exports-from-a-terminal) · [中文说明](#chinese-guide)
+[**Try ChatGPT**](https://damienharry.github.io/chat-export-branch-reader/#rewind) · [**Try Claude and ChatGPT**](https://damienharry.github.io/chat-export-branch-reader/#claude) · [**Find a missed name**](https://damienharry.github.io/chat-export-branch-reader/#mask) · [Open your files](https://damienharry.github.io/chat-export-branch-reader/) · [Command line](#check-two-exports-from-a-terminal) · [中文说明](#chinese-guide)
 
 **Download v1.2.0** · [Offline HTML](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.2.0/chat-export-branch-reader.html) · [Standalone CLI](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.2.0/compare.cjs) · [SHA-256](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.2.0/SHA256SUMS.txt) · [Release notes](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.2.0)
 
@@ -81,9 +81,28 @@ Now try [the three-stop example](https://damienharry.github.io/chat-export-branc
 
 The excerpt uses a generic filename. It includes just the retained text and role labels, even with **Include title** checked for a full export. It leaves out archive metadata, path and message numbers, IDs, timestamps, attachments and the comparison side. Text can still contain names, links, IDs or other identifying details. **There is no automatic anonymization.** Use invented text for public examples.
 
-- Matching is literal and case-sensitive within each message. Each nonblank line is trimmed. Different Unicode spellings, case changes and line breaks can prevent matches. Counts follow input order. Overlapping or touching matches share a mask.
+- The first pass is literal and case-sensitive within each message. Each nonblank line is trimmed. Exact match counts follow input order. Overlapping or touching matches share a mask. When other spellings turn up, [review them](#one-name-four-spellings) before saving.
 - Choose a span of up to 40 messages. Retained bodies may total 100,000 UTF-16 units. Enter up to 32 phrases of 256 units each, 8,256 units including separators. Unsupported control characters, directional overrides or malformed Unicode block export. Messages without text are skipped.
 - Closing the dialog clears the phrases and preview from the app. This cannot control the browser, clipboard, extensions, keyboard history or files you downloaded.
+
+## One name, four spellings
+
+[Try the pickup plan](https://damienharry.github.io/chat-export-branch-reader/#mask). You have hidden `Lantern Bay`. Can you still tell where to meet?
+
+1. The exact match is gone. The sign uses full-width letters, the ticket wraps the name across two lines and the receipt has a zero-width space. The review shows **three more places** and the source lines in message #2.
+2. Choose **Mask variants too**. The preview keeps Gate 7. Switch to Markdown to check the actual text. To see the difference, choose **Keep exact only**. That option deliberately leaves the other spellings visible.
+3. Review **all** retained text. Save the excerpt once the preview is right. Editing a phrase or changing the selected messages resets your decision.
+
+[![The second pass hides all four spellings. The meeting point at Gate 7 stays visible.](variants-en.png)](https://damienharry.github.io/chat-export-branch-reader/#mask)
+
+<details>
+<summary>What the second pass checks and where it can fail</summary>
+
+- It searches each retained message separately, with Unicode compatibility normalization (NFKC), lowercase by grapheme, extra handling for ß and final sigma, and collapsed whitespace. It skips soft hyphens, U+200B–U+200F, U+2060 and U+FEFF. It keeps accents. It cannot infer aliases, translations, lookalikes from other scripts or an intentional misspelling.
+- The two sets of ranges are combined on the **original**. Replacements are never searched again. An expanded match masks a whole source grapheme, so short phrases can hide unrelated text, including a whole emoji. The extra count measures contiguous stretches newly covered. It is independent of the exact match counts. The first six locations use the original line numbers within each message. Wrapping on screen does not add lines.
+- Non-ASCII review needs `Intl.Segmenter`. If unavailable or if a message expands beyond 400,000 UTF-16 units during the check, only an explicit exact-only save is offered. Never rely on this check to remove every private detail. The choices apply to **Excerpt** only. The full Markdown and Text buttons still export unmasked text.
+
+</details>
 
 ## Find one conversation in a large export
 
@@ -184,6 +203,12 @@ Claude 账号导出中，阅读器按 `chat_messages` 的父子关系追踪回�
 
 ### 摘录和遮盖
 
+[试一试同一地名的四种写法](https://damienharry.github.io/chat-export-branch-reader/#mask-zh)。输入 `Lantern Bay` 后，提问中的地名被遮住，但回复里还有全角字母、跨行地名和含零宽空格的写法。查看第 2 条消息的原文行号，选「一并遮盖变体」，确认 7 号门的信息仍在。选「仅遮盖完全匹配项」会保留其他写法。改词或重新勾选消息后需要再次选择。
+
+[![四处地名都被遮盖，7 号门仍然保留](variants-zh.png)](https://damienharry.github.io/chat-export-branch-reader/#mask-zh)
+
+复查按单条消息处理全半角、大小写、连续空白及部分不可见字符，标出前 6 处新增遮盖范围的原文行号。它可能误遮整个表情或遗漏别名、同形字等其他写法。浏览器缺少 `Intl.Segmenter` 或复查展开过长时，页面会提示只能做精确匹配。保存前请通读预览。**遮盖仅适用于摘录**，完整路径的 Markdown 和 Text 导出仍含原文。
+
 ![预览第 3、4 条消息，将两个地名替换为占位符](excerpt-zh.png)
 
 摘录时，每行词组去掉首尾空白，在单条消息内区分大小写进行字面匹配。不同的 Unicode 写法或换行也可能导致未命中。命中次数按输入顺序显示，重叠或相邻的匹配合并遮盖。最多选取连续 40 条消息，再逐条取消勾选。所选正文总计最多 10 万个 UTF-16 代码单元。最多输入 32 个词组，每个上限 256 个代码单元，含分隔符总计不超过 8,256。无正文的消息会跳过，部分控制字符和无效 Unicode 会阻止导出。关闭摘录窗口会清空工具中的词组和预览，无法清除输入法、剪贴板、浏览器扩展或下载记录。
@@ -224,7 +249,7 @@ Edit the files under [src](src/). The CLI and browser share the same parser, ZIP
 
 Run `node build-cli.cjs --out built.cjs` to generate the standalone CLI at a new location. Verify an existing copy with `node build-cli.cjs --check dist/compare.cjs` from its matching source revision. This compares every byte without executing the target. To update the tracked copy, inspect the new build and replace `dist/compare.cjs` with it. Run `python3 -B examples/check_account.py` for an independent check of two shuffled ZIPs with deliberately colliding IDs.
 
-For an optional UI check, install Python Playwright with a browser, then run `python3 -B browser_test.py`, `python3 -B browser_snapshots.py` and `python3 -B browser_account.py`. Set `TEST_ENGINE` to `chromium`, `firefox` or `webkit`. The check uses fictional conversations and blocks external requests.
+For an optional UI check, install Python Playwright with a browser, then run `python3 -B browser_test.py`, `python3 -B browser_snapshots.py`, `python3 -B browser_account.py` and `python3 -B browser_masks.py`. Set `TEST_ENGINE` to `chromium`, `firefox` or `webkit`. The check uses fictional conversations and blocks external requests.
 
 When reporting a bug, describe the browser, expected path and actual result. Use **invented text and IDs** in a minimal example. Add a regression test for changes to matching or export.
 
