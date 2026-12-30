@@ -2,11 +2,13 @@
 
 **Where did that answer go?** Compare two ChatGPT exports, jump to the earlier answer on a different branch, or see exactly which words changed. One HTML file. Your conversations stay on your device.
 
-[**Find the old answer**](https://damienharry.github.io/chat-export-branch-reader/#rewind) · [Spot an edit](https://damienharry.github.io/chat-export-branch-reader/#rewritten) · [Open one export](https://damienharry.github.io/chat-export-branch-reader/) · [Download current source](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip) · [中文说明](#chinese-guide) · [Issues](https://github.com/DamienHarry/chat-export-branch-reader/issues)
+[**Find the old answer**](https://damienharry.github.io/chat-export-branch-reader/#rewind) · [**Download HTML · v1.1.0**](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.1.0/chat-export-branch-reader.html) · [Spot an edit](https://damienharry.github.io/chat-export-branch-reader/#rewritten) · [Open one export](https://damienharry.github.io/chat-export-branch-reader/) · [Download current source](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip) · [中文说明](#chinese-guide) · [Issues](https://github.com/DamienHarry/chat-export-branch-reader/issues)
 
 [![Both exports contain 11 visible messages. The newer one opens on Pine Valley, but the original Lantern Bay answer is still on path 2.](rewind.png)](https://damienharry.github.io/chat-export-branch-reader/#rewind)
 
-**Offline use** · Choose **Save app** on the demo, or unzip the current source and open `index.html`. No installation, API key or server required. The original [v1.0.0 HTML](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html) predates ZIP imports, export comparison and masked excerpts. Its [checksum](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/SHA256SUMS.txt) applies only to [that release](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.0.0).
+**Offline use** · Download `chat-export-branch-reader.html` and open it in a modern browser for ZIP search, branch comparison and masked excerpts. No installation is required. To use the current source ZIP, extract it and open `index.html`.
+
+[Release notes](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.1.0) · [SHA-256 checksums](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.1.0/SHA256SUMS.txt) · [Earlier versions](https://github.com/DamienHarry/chat-export-branch-reader/releases)
 
 ## Eleven messages in each export. Three different surprises.
 
@@ -115,7 +117,9 @@ Imported messages are shown as text. Markdown export wraps message bodies in lit
 
 ## <a name="chinese-guide"></a>中文说明
 
-请从在线示例选择「离线版」，或下载当前源码并打开 `index.html`。[旧版 v1.0.0](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html) 尚不支持 ZIP 导入和并排比较。
+[**下载 v1.1.0 单文件版**](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.1.0/chat-export-branch-reader.html) · [版本说明](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.1.0) · [SHA-256 校验文件](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.1.0/SHA256SUMS.txt)
+
+下载后用现代浏览器直接打开，即可使用ZIP 搜索、跨版本对比和遮盖摘录。若选择源码 ZIP，请先解压再打开 `index.html`。
 
 ### 两次导出都有 11 条消息，原来的回复去哪了？
 
