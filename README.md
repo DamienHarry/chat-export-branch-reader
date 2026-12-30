@@ -1,8 +1,8 @@
 # Chat Export Branch Reader
 
-**Find an answer you remember, even if it was on a different branch.** Search a ChatGPT export ZIP or JSON on your computer. Compare regenerated answers side by side and save one path. To share just a few messages, hide selected phrases and preview the exact download.
+**Did those words appear in the same answer, along one path, or in different versions?** Search a ChatGPT ZIP or JSON on your computer. Jump to the shortest passage containing your clues. If the clues split across answers, see exactly where. Compare paths and save just the messages you choose.
 
-[**Try the interactive example**](https://damienharry.github.io/chat-export-branch-reader/) · [v1.0.0 HTML](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html) · [Current source ZIP](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip) · [中文说明](#chinese-guide) · [Issues](https://github.com/DamienHarry/chat-export-branch-reader/issues)
+[**Try two clues**](https://damienharry.github.io/chat-export-branch-reader/#clues) · [Three clues](https://damienharry.github.io/chat-export-branch-reader/#three) · [Open reader](https://damienharry.github.io/chat-export-branch-reader/) · [v1.0.0 HTML](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html) · [Current source ZIP](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip) · [中文说明](#chinese-guide) · [Issues](https://github.com/DamienHarry/chat-export-branch-reader/issues)
 
 [![Three messages lead to two possible routes. Searching for Lantern Bay finds the alternate coastal answer.](compare.png)](https://damienharry.github.io/chat-export-branch-reader/)
 
@@ -22,6 +22,26 @@ Open the example, or extract the ZIP and open `index.html` in a recent browser. 
 | `Lantern Bay` | A match on the alternative branch |
 | `自行车` | A Chinese message in the second conversation |
 | `breezy` | A CSV example whose backticks survive Markdown export |
+
+## Did I read those places together?
+
+Open [the two-stop example](https://damienharry.github.io/chat-export-branch-reader/#clues), or choose **Find with several clues** in the built-in library. No export required.
+
+| Enter one clue per line | Result | Try next |
+| --- | --- | --- |
+| `Pine Valley` and `Lantern Bay` | Both are message #4. They belong to two different replies. | **Compare paths** highlights each stop on its own side. |
+| `u: itinerary` and `a: Lantern Bay` | Only path 2 matches. Its shortest passage is #3–4. | **Excerpt matches** checks those two messages. |
+| `a: coastal stops` and `a: Lantern Bay` | Both occur in one answer. | **Read passage**. Use A and B to inspect each match. |
+
+Now try [the three-stop example](https://damienharry.github.io/chat-export-branch-reader/#three). Each pair of **Lighthouse**, **Bookshop** and **Windmill** occurs together. All three never do. Expand **Smallest conflict** and choose **Omit B**. Path 3 contains the lighthouse and the windmill. The same [fictional JSON](examples/three-branches.json) works offline.
+
+[![Three clues fit two per path. Omission buttons open a real path for each pair.](clues.png)](https://damienharry.github.io/chat-export-branch-reader/#three)
+
+- Use 2–8 distinct clues. Each line matches a literal substring of a single visible message, in any order. Several clues can match one message. Leading and trailing spaces are trimmed. Both text and query use JavaScript lowercase conversion without Unicode normalization. The limit is 200 UTF-16 units per clue and 1,800 in the field.
+- `u:` limits a clue to user text and `a:` to assistant text. Use `*: a: value` to search for the literal `a: value` in either role. A repeated clue with the same role is rejected. Title text, hidden messages, unrelated conversations and conversations with broken parent links are excluded.
+- A shared path shows the shortest inclusive span of visible messages. Ties favor the earliest ending position, then the first path in the reader. A path may include the current endpoint even when it has descendants. For a span of at most 40 messages, the excerpt checks one matching message per clue, leaving intervening messages unchecked. Review context before sharing.
+- A split result shows the **fewest paths** needed to find every clue and one **smallest group** that cannot share a path. Multiple solutions may exist. The reader never joins alternative answers into a transcript. These results describe visible exported text only.
+- For ZIPs or large split files, choose **All clues on one path** before importing, or include split paths as well. A match keeps the whole conversation. In the reader, multi-clue search checks the entire loaded library, independent of the ordinary title search. Clear the trail when finished.
 
 ## Share just the question and one answer
 
@@ -91,19 +111,37 @@ Imported messages are shown as text. Markdown export wraps message bodies in lit
 4. 只需其中一问一答时，选「摘录」并勾选第 3、4 条。将 `Lantern Bay` 和 `Sea Cliffs` 分两行输入，确认两项各命中一次。向下查看完整预览，再保存独立的静态 HTML 页面或 Markdown 文件。原始对话保持不变。
 5. 摘录只包含勾选的正文和角色，即便完整导出勾选了「包含标题」，摘录也不会附加原始标题、消息编号、时间、附件或对照分支。**它不会自动识别隐私**。正文里的身份线索仍可能保留，请逐条核对。敏感资料建议离线处理，公开反馈请使用虚构内容。
 
+### 两个地名都记得，它们在同一个回答里吗？
+
+打开[多线索示例](https://damienharry.github.io/chat-export-branch-reader/#clues-zh)，也可以在初始示例中点击「多线索查找」。两个地名都位于第 4 条消息。点「并排比较」就能看到，`Pine Valley` 出现在山线，`Lantern Bay` 出现在海线。两条回答共享前三条消息。导出始终只取阅读侧的路径。
+
+[![两个地名分散在两条回答，任一路径最多有一个地名](clues-zh.png)](https://damienharry.github.io/chat-export-branch-reader/#clues-zh)
+
+- 选「提问和回答」，或分别输入 `u: itinerary` 和 `a: Lantern Bay`。第 2 条路径上的第 3 至 4 条消息是最短片段。改用 `a: coastal stops` 和 `a: Lantern Bay`，两条线索就会落在同一条回答里。
+- 再试[三个地点](https://damienharry.github.io/chat-export-branch-reader/#three-zh)。灯塔、书店、风车两两都出现过，却没有回答同时提到三处。展开「无法共存的最小组合」，选「略去 B」查看第 3 条路径。离线时可打开[虚构 JSON](examples/three-branches.json)，逐行查找 `Lighthouse`、`Bookshop` 和 `Windmill`。
+- 每行一个词组，共 2 至 8 个。单个词组须在一条消息内出现，顺序不限。使用小写转换匹配，不做 Unicode 规范化。`u:` 限定提问，`a:` 限定回答，`*: a: 示例` 可按原文搜索 `a: 示例`。请勿重复输入同角色的相同词组。单条最多 200 个 UTF-16 代码单元，输入总量最多 1,800 个。
+- 多线索查找覆盖所有已载入对话，单独核对每条对话，跳过标题、隐藏消息和父节点有误的对话。导入 ZIP 或大型分卷时，可先选「仅载入一条路径含全部线索的对话」，也可允许线索分散在多条路径上。命中后保留整条对话。
+- 同一路径有多种答案时，优先选最短片段，再选结束位置较早、路径编号较小的片段。跨度在 40 条以内可直接摘录，每条线索只预选一条命中消息，中间无关消息默认不选。分散时会给出能覆盖全部线索的最少路径，以及一个无法共存的最小组合。结果只反映导出文件中的可见文字。
+
+### 摘录和遮盖
+
 ![预览第 3、4 条消息，将两个地名替换为占位符](excerpt-zh.png)
 
-每行词组去掉首尾空白，在单条消息内区分大小写进行字面匹配。不同的 Unicode 写法或换行也可能导致未命中。命中次数按输入顺序显示，重叠或相邻的匹配合并遮盖。最多选取连续 40 条消息，再逐条取消勾选。所选正文总计最多 10 万个 UTF-16 代码单元。最多输入 32 个词组，每个上限 256 个代码单元，含分隔符总计不超过 8,256。无正文的消息会跳过，部分控制字符和无效 Unicode 会阻止导出。关闭摘录窗口会清空工具中的词组和预览，无法清除输入法、剪贴板、浏览器扩展或下载记录。
+摘录时，每行词组去掉首尾空白，在单条消息内区分大小写进行字面匹配。不同的 Unicode 写法或换行也可能导致未命中。命中次数按输入顺序显示，重叠或相邻的匹配合并遮盖。最多选取连续 40 条消息，再逐条取消勾选。所选正文总计最多 10 万个 UTF-16 代码单元。最多输入 32 个词组，每个上限 256 个代码单元，含分隔符总计不超过 8,256。无正文的消息会跳过，部分控制字符和无效 Unicode 会阻止导出。关闭摘录窗口会清空工具中的词组和预览，无法清除输入法、剪贴板、浏览器扩展或下载记录。
 
 ![勾选对话分卷，先搜索再载入](import-zh.png)
 
 支持普通 ZIP 和 ZIP64，所选文件须未加密并采用存储或 Deflate 压缩。阅读器识别同一目录的 `conversations.json`、`conversation.json` 以及 `conversations-000.json` 等编号分卷。若多个目录都有对话或浏览器不支持解压，请先手动解压一组 JSON。
 
-每次最多扫描 64 个分卷、512 MiB 未压缩的 JSON。总量超过 64 MiB 时需先输入关键词。单文件超过 64 MiB 时，最外层必须是数组。扫描范围包含标题和各条路径上的可见文本，命中后保留整条对话。载入上限为 64 MiB、2 万条对话、16 万个节点及 3,500 万个可见文本 UTF-16 代码单元。筛选数组还有单条大小和记录数限制，见上表。取消会保留上次内容。要扩大搜索范围，请重新选择文件。
+每次最多扫描 64 个分卷、512 MiB 未压缩的 JSON。总量超过 64 MiB 时需先输入关键词。单文件超过 64 MiB 时，最外层必须是数组。单词组搜索包含标题和各条路径上的可见文本，命中后保留整条对话。载入上限为 64 MiB、2 万条对话、16 万个节点及 3,500 万个可见文本 UTF-16 代码单元。筛选数组还有单条大小和记录数限制，见上表。取消会保留上次内容。要扩大搜索范围，请重新选择文件。
 
 ## Development
 
 Use Node.js 18 or later and run `node --test test.cjs` from the project folder. No package installation is needed. The tests exercise the actual embedded parser, including a reverse-ordered 12,000-node chain and 100 generated trees. They also check path reconstruction across 250 generated comparisons, streaming boundaries across 300 generated arrays, ZIP member selection, checksums and cancellation. A separate per-character oracle checks masking across 750 generated selections.
+
+Multi-clue tests compare 900 generated forests against enumeration and exercise 12,000 alternatives sharing a 12,000-message prefix. The engine tracks the latest match for each clue at every prefix. Only the detail view computes a minimum cover over up to 256 clue subsets and checks which subsets no single path can contain.
+
+The standalone page pins its three script blocks in its Content Security Policy. After reviewing a script change, run `node pin.cjs --write`, then `node pin.cjs --check` and `node --test test.cjs`. These hashes constrain inline execution in the page. They cannot establish that the downloaded file itself is trustworthy.
 
 For an optional UI check, install Python Playwright with a browser, then run `python3 browser_test.py`. Set `TEST_ENGINE` to `chromium`, `firefox` or `webkit`. The check uses fictional conversations and blocks external requests.
 

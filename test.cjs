@@ -463,3 +463,199 @@ test("750 generated selections agree with a naive per-character oracle",()=>{
     assert.deepEqual(Array.from(doc.messages,m=>m.body),expected);
   }
 });
+
+const triangleExample=vm.runInNewContext(core+";triangleExample");
+
+const clues=vm.runInNewContext(core+"\n;CluePaths");
+const terms=v=>clues.phrases(v);
+const check=(record,text)=>clues.inspect(record,terms(text),true);
+test("clue search distinguishes two remembered stops in different answers from a short shared thread",()=>{
+  const doc=read(examples()[0]);
+  const split=check(doc,"Pine Valley\nLantern Bay");
+  assert.equal(split.kind,"split");
+  assert.equal(split.max,1);assert.equal(split.cover.length,2);
+  assert.deepEqual(Array.from(split.cover,p=>[p.branch,p.mask]),[[0,1],[1,2]]);
+  assert.equal(split.blocked,3);
+  const same=check(doc,"u: itinerary\na: Lantern Bay");
+  assert.equal(same.kind,"together");assert.equal(same.count,1);
+  assert.deepEqual([same.best.branch,same.best.first,same.best.last],[1,3,4]);
+  assert.deepEqual(Array.from(same.best.positions),[3,4]);
+  assert.equal(check(doc,"U: itinerary\nu: Lantern Bay"),null);
+  assert.equal(check(doc,"Designing\nLantern Bay"),null);
+  const joined=check(doc,"coastal stops\nLantern Bay");
+  assert.equal(joined.best.last,joined.best.first);
+  for(const text of ["","only","a: \nU:a","1\n2\n3\n4\n5\n6\n7\n8\n9","ok\n"+"x".repeat(201),"foo\nFOO"," a: Hi\nA: hi"])
+    assert.throws(()=>terms(text),/clue/);
+  const phrase=terms("*: a: b\nu: 细雨\nA: 细雨");
+  assert.equal(phrase[0].folded,"a: b");assert.equal(phrase[1].role,"user");
+});
+test("clues ignore hidden messages, do not glue conversations, and decline damaged ancestry",()=>{
+  const hidden=msg("root","assistant","canyon");hidden.message.metadata={is_visually_hidden_from_conversation:true};
+  const bot=msg("hidden","assistant","peaks");bot.message.recipient="browser";
+  const r=read({title:"Pine Valley",mapping:{root:msg(null,"user","notes"),hidden,bot,
+    last:msg("bot","assistant","Jade!")}});
+  for(const clue of ["Peaks","canyon","pine valley","notES\ncanyon"])
+    assert.equal(check(r,clue+"\nJade"),null);
+  const match=check(r,"notes\nJADE!");
+  assert.deepEqual([match.best.first,match.best.last],[1,2]);
+  for(const parent of ["missing","child"]){
+    const malformed=read({current_node:"child",mapping:{start:msg(parent,"user","words"),
+      child:msg("start","assistant","reply")}});
+    assert.equal(check(malformed,"words\nreply").kind,"broken");
+  }
+  const repeated=read({mapping:{a:msg(null,"assistant","first"),b:msg("a","assistant","second first"),
+    c:msg("b","assistant","second"),d:msg("c","user","first second")},current_node:"b"});
+  const out=check(repeated,"second\nfirst");
+  assert.equal(out.count,2);assert.equal(out.best.branch,0);
+  assert.deepEqual([out.best.first,out.best.last],[2,2]);
+});
+test("all pairs can occur together yet no path contains the three clues",()=>{
+  const fixture=fs.readFileSync(path.join(__dirname,"examples/three-branches.json"),"utf8");
+  assert.deepEqual(JSON.parse(fixture),JSON.parse(JSON.stringify([triangleExample()])));
+  const result=check(parsePart(fixture).records[0],"Lighthouse\nBookshop\nWindmill");
+  assert.equal(result.kind,"split");assert.equal(result.max,2);
+  assert.equal(result.cover.length,2);assert.equal(result.blocked,7);
+  assert.deepEqual(Array.from(result.witnesses,w=>w.path.mask),[6,5,3]);
+  const mapping={};
+  for(let i=0;i<8;i++)mapping[i]=msg(null,"assistant","CH"+i);
+  const many=check(read({mapping}),Object.keys(mapping).map(i=>"CH"+i).join("\n"));
+  assert.equal(many.cover.length,8);
+  assert.equal(many.max,1);assert.equal(clues.bits(many.blocked),2);
+});
+test("900 random parent forests agree with enumerating paths, windows, covers, and all clue subsets",()=>{
+  let seed=432432,complete=0,apart=0,none=0;
+  const rand=n=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)>>>8)%n;
+  for(let round=0;round<900;round++){
+    const k=2+rand(6),n=2+rand(14),tokens=Array.from({length:k},(_,i)=>"["+i+"]");
+    const qs=tokens.map(t=>["","u:","a:","",""][rand(5)]+t).join("\n");
+    const pieces=[];
+    for(let i=0;i<n;i++){
+      const parent=i&&rand(9)?"n"+rand(i):null;
+      const content=tokens.filter(()=>!rand(4)).join(" ")||"—";
+      pieces.push(["n"+i,msg(parent,rand(14)?rand(2)?"user":"assistant":"tool",content)]);
+    }
+    // Reverse insertion order and set sometimes-internal active endpoints.
+    const r=read({mapping:Object.fromEntries(pieces.reverse()),current_node:"n"+rand(n)});
+    if(!r)continue;
+    const needle=terms(qs),full=(1<<k)-1;
+    const matrix=r.tips.map(tip=>trace(r,tip).rows.map(row=>
+      needle.reduce((m,q,j)=>m|((!q.role||row.role===q.role)&&row.body.includes(tokens[j])?1<<j:0),0)));
+    const masks=matrix.map(items=>items.reduce((a,b)=>a|b,0));
+    const result=clues.inspect(r,needle,true),fast=clues.inspect(r,needle);
+    assert.equal(fast?.kind,result?.kind);
+    if(masks.reduce((a,b)=>a|b,0)!==full){assert.equal(result,null);none++;continue;}
+    if(masks.includes(full)){
+      complete++;
+      assert.equal(result.kind,"together");
+      assert.equal(result.count,masks.filter(m=>m===full).length);
+      const found=[];
+      for(let j=0;j<matrix.length;j++)for(let lo=0;lo<matrix[j].length;lo++){
+        let mask=0;
+        for(let hi=lo;hi<matrix[j].length;hi++){
+          mask|=matrix[j][hi];
+          if(mask===full)found.push([hi-lo,hi+1,j,lo+1]);
+        }
+      }
+      const best=found.sort((x,y)=>x[0]-y[0]||x[1]-y[1]||x[2]-y[2])[0];
+      const b=result.best;
+      assert.deepEqual([b.last-b.first,b.last,b.branch,b.first],best);
+      for(let i=0;i<k;i++){
+        const p=b.positions[i];assert.ok(b.first<=p&&p<=b.last);
+        assert.ok(matrix[b.branch][p-1]&(1<<i));
+      }
+      continue;
+    }
+    apart++;
+    assert.equal(result.kind,"split");
+    let min=masks.length;
+    for(let subset=1;subset<2**masks.length;subset++){
+      let covered=0,count=0;
+      for(let i=0;i<masks.length;i++)if(subset&(1<<i)){covered|=masks[i];count++;}
+      if(covered===full)min=Math.min(min,count);
+    }
+    assert.equal(result.cover.length,min);
+    assert.equal(result.cover.reduce((all,p)=>all|masks[p.branch],0),full);
+    let size=k;
+    for(let subset=1;subset<=full;subset++){
+      if(masks.every(m=>(m&subset)!==subset))
+        size=Math.min(size,subset.toString(2).replaceAll("0","").length);
+    }
+    assert.equal(result.witnesses.length,size);
+    assert.equal(clues.bits(result.blocked),size);
+    assert.ok(masks.every(m=>(m&result.blocked)!==result.blocked));
+    for(const w of result.witnesses)
+      assert.equal(masks[w.path.branch]&result.blocked,result.blocked^(1<<w.omit));
+  }
+  assert.ok(complete>40&&apart>24&&none>100,JSON.stringify({complete,apart,none}));
+});
+test("a 12,000-message common prefix with 12,000 alternatives is visited once",()=>{
+  const count=12000,map={};
+  for(let i=count-1;i>=0;i--) {
+    map["b"+i]=msg("q"+(count-1),"assistant","coast");
+    map["q"+i]=msg(i?"q"+(i-1):null,"user",i===0?"tides":"continue");
+  }
+  const doc=read({mapping:map,current_node:"b0"});
+  let accesses=0;
+  const get=doc.nodes.get.bind(doc.nodes);
+  doc.nodes.get=key=>{accesses++;return get(key);};
+  const result=check(doc,"coast\ntides");
+  assert.equal(result.count,count);
+  assert.deepEqual([result.best.branch,result.best.first,result.best.last],[0,1,count+1]);
+  assert.ok(accesses<5*doc.nodes.size,"each shared prefix should be cached");
+});
+
+test("clue filters stream both ZIP parts, distinguish split paths, and skip malformed conversations",async()=>{
+  const files=(await zip.inspect(new Blob([sample]))).files;
+  const both="Pine Valley\nLantern Bay",together="u: itinerary\na: Lantern Bay";
+  const any=await zip.collect(files,both,undefined,undefined,"any");
+  assert.equal(any.scanned,3);
+  assert.equal(any.records.length,1);
+  assert.equal(any.records[0].number,1);
+  const only=await zip.collect(files,together,undefined,undefined,"together");
+  assert.equal(only.records.length,1);
+  assert.equal(check(only.records[0],together).best.branch,1);
+  await assert.rejects(zip.collect(files,both,undefined,undefined,"together"),/scanEmpty/);
+  await assert.rejects(zip.collect(files,"one",undefined,undefined,"any"),/clueCount/);
+  await assert.rejects(zip.collect(files,together,undefined,()=>false,"any"),/zipCanceled/);
+  assert.equal(zip.choice(files,both,"unknown").error,"clueCount");
+  const issue={mapping:{z:msg("absent","assistant","a problem")}};
+  for(const wrap of [conversations=>conversations,conversations=>({conversations})]){
+    const filtered=await zip.collect(asText(JSON.stringify(wrap([issue,...examples()]))),both,undefined,undefined,"any");
+    assert.equal(filtered.broken,1);
+    assert.equal(filtered.records.length,1);assert.equal(filtered.records[0].number,2);
+  }
+  const cross=asText(JSON.stringify(examples()));
+  await assert.rejects(zip.collect(cross,"自行车\nLantern Bay",undefined,undefined,"any"),/scanEmpty/);
+  const data=Buffer.from(JSON.stringify([{mapping:{q:msg(null,"user","🌊 月光"),
+    a:msg("q","assistant","船票"),b:msg("q","assistant","depart")}}]));
+  for(const width of [1,2,3,11,25,600]){
+    const entry={source:1,size:data.length,stream:()=>new ReadableStream({start(c){
+      for(let i=0;i<data.length;i+=width)c.enqueue(data.subarray(i,i+width));
+      c.close();
+    }})};
+    const result=await zip.collect([entry],"u:🌊\na:船票",undefined,undefined,"together");
+    assert.equal(result.records.length,1);
+    assert.deepEqual(Array.from(check(result.records[0],"u:🌊\na:船票").best.positions),[1,2]);
+  }
+});
+test("visible highlight offsets account for expanding lowercase Unicode",()=>{
+  const locate=vm.runInNewContext(core+";literalRange");
+  const text="İzmir 🌊 İ Lighthouse 月光";
+  for(const word of ["🌊","月光","İ","Lighthouse"]){
+    const [a,b]=locate(text,word.toLowerCase());
+    assert.equal(text.slice(a,b),word);
+  }
+  assert.equal(locate(text,"elsewhere"),null);
+});
+
+test("standalone CSP permits only the three exact reader scripts across LF or CRLF checkouts",()=>{
+  const pin=require("./pin.cjs");
+  assert.equal(pin(html),html);
+  const lf=html.replace(/\r\n/g,"\n");
+  assert.equal(pin(lf.replaceAll("\n","\r\n")).replaceAll("\r\n","\n"),lf);
+  assert.match(html,/script-src (?:'sha256-[a-zA-Z0-9+/]{43}='\s?){3};/);
+  assert.ok(!html.includes("script-src 'unsafe-inline'"));
+  const changed=html.replace("function parsePart(","function  parsePart(");
+  assert.notEqual(pin(changed),changed);
+  assert.throws(()=>pin(html+"<script></script>"));
+});

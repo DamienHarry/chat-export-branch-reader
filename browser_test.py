@@ -193,6 +193,121 @@ def main():
         assert not p.evaluate("localStorage.length||sessionStorage.length")
         assert not errors,errors
         print("Passed ZIP selection, privacy, branch search, excerpt privacy, file previews, exports, cancellation, layouts and both languages",engine,flush=True)
+        for lang in ("en","zh"):
+            p.goto(ORIGIN+"#clues"+("-zh" if lang=="zh" else ""))
+            p.reload()
+            expect(get("html")).to_have_attribute("lang",lang)
+            expect(get("#clueCompare")).to_be_visible()
+            expect(get(".clueRoute")).to_have_count(2)
+            assert get(".clueCells .hasClue").all_text_contents()==["A #4","B #4"]
+            for width in (320,390,560,660,695,812,1290):
+                p.set_viewport_size({"width":width,"height":880})
+                assert get("#clueDesk").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+            click("#clueCompare")
+            expect(get("#selectionList mark")).to_have_text("Pine Valley")
+            expect(get("#referenceList mark")).to_have_text("Lantern Bay")
+            click("#swap")
+            expect(get("#selectionList mark")).to_have_text("Lantern Bay")
+            expect(get("#referenceList mark")).to_have_text("Pine Valley")
+            path=receive("#txt").decode("utf-8-sig")
+            assert "Lantern Bay" in path and "Pine Valley" not in path
+            click("#clueTrail .back")
+            click("#sameClues")
+            expect(get(".clueRoute")).to_have_count(1)
+            expect(get("#clueClip")).to_be_visible()
+            click("#clueClip")
+            expect(get("#clipFirst")).to_have_value("3")
+            expect(get("#clipLast")).to_have_value("4")
+            expect(get("#clipChecks input:checked")).to_have_count(2)
+            click("#clipClose")
+            click("#clueTrail .back")
+            get("#clueInput").fill("XY\nxy")
+            click("#runClues")
+            expect(get("#clueNotice")).to_have_class("meta error")
+            expect(get("#cluePanel")).to_be_empty()
+            p.keyboard.press("Escape")
+            expect(get("#clueDesk")).not_to_be_visible()
+            click("#tryZip")
+            get("#phraseMode").select_option("together")
+            get("#scanClues").fill("Pine Valley\nLantern Bay")
+            click("#importChecked")
+            expect(get("#failure")).to_be_visible()
+            # An empty same-path search preserves the old library.
+            assert get("#history .entry").count()==3
+            get("#phraseMode").select_option("any")
+            click("#importChecked")
+            expect(get("#clueCompare")).to_be_visible()
+            assert get("#history .entry").count()==1
+            assert get("#scanClues").input_value()==""
+            click("#closeClue")
+            expect(get("#clueInput")).to_have_value("")
+            click("#tryZip")
+            get("#phraseMode").select_option("together")
+            click("#tryPhrase")
+            click("#importChecked")
+            expect(get("#clueClip")).to_be_visible()
+            click(".clueRoute button")
+            expect(get("#messageList mark").first).to_have_text("itinerary")
+            click("#clueTrail [aria-pressed=false]")
+            expect(get("#clueTrail button[aria-pressed=true]")).to_contain_text("B #4")
+            click("#clueTrail .clearTrail")
+            expect(get("#clueTrail")).to_be_hidden()
+        p.goto(ORIGIN+"#three")
+        p.reload()
+        expect(get("#clueProof summary")).to_contain_text("A + B + C")
+        click("#clueProof summary")
+        expect(get("#clueProof button")).to_have_count(3)
+        get("#clueProof button").nth(1).click()
+        expect(get("#path")).to_have_value("2")
+        assert "Bookshop" not in receive("#txt").decode()
+        # Search a non-sample export. The title and an intervening private
+        # line are excluded from the two selected messages in the excerpt.
+        def msg(parent,body,role="assistant"):
+            return {"parent":parent,"message":{"author":{"role":role},
+                "content":{"content_type":"text","parts":[body]}}}
+        private_record={"title":"PRIVATE_TITLE","current_node":"last","mapping":{
+            "first":msg(None,"İzmir PRIVATE_A","user"),
+            "mid":msg("first","PRIVATE_NOT_NEEDED"),
+            "last":msg("mid","ok <script>PRIVATE_B</script>")}}
+        second=chat("PRIVATE_A PRIVATE_B")
+        bad=chat("PRIVATE_A PRIVATE_B")
+        bad["mapping"]["start"]["parent"]="missing"
+        put(archive([("conversations.json",[private_record,second,bad])]))
+        get("#phraseMode").select_option("any")
+        get("#scanClues").fill("PRIVATE_A\nPRIVATE_B")
+        click("#importChecked")
+        expect(get("#clueBrowse")).to_be_visible()
+        expect(get("#cluePanel h3")).to_have_text("Local check")
+        expect(get("#clueOrigin")).to_contain_text("1 · #2")
+        click("#clueNext")
+        expect(get("#cluePanel h3")).to_have_text("PRIVATE_TITLE")
+        expect(get("#clueOrigin")).to_contain_text("1 · #1")
+        click("#clueClip")
+        expect(get("#clipChecks input")).to_have_count(3)
+        assert get("#clipChecks input:checked").evaluate_all("els=>els.map(e=>e.value)")==["1","3"]
+        expect(get("#clipSave")).to_be_enabled()
+        excerpt=receive("#clipSave").decode("utf-8-sig")
+        assert all(k in excerpt for k in ("PRIVATE_A","PRIVATE_B"))
+        assert all(k not in excerpt for k in ("PRIVATE_NOT_NEEDED","PRIVATE_TITLE","<script>PRIVATE_B"))
+        click("#clipClose")
+        expect(get("#messageList mark").first).to_have_text("PRIVATE_A")
+        saved_app=receive("#offline")
+        assert b"PRIVATE_" not in saved_app
+        click("#clear")
+        assert not get("#clueInput").input_value() and "PRIVATE_" not in get("body").text_content()
+        # Reopen the serialized standalone page, including its script hashes.
+        raw=saved_app
+        p.goto(ORIGIN+"#three-zh")
+        p.reload()
+        expect(get("html")).to_have_attribute("lang","zh")
+        expect(get("#clueProof summary")).to_contain_text("A + B + C")
+        click("#closeClue")
+        click("#tryZip")
+        expect(get("#parts input:checked")).to_have_count(2)
+        click("#cancelRead")
+        assert "PRIVATE_" not in get("body").text_content()
+        assert not errors,errors
+        print("Passed clues, split cover, role matches, ZIP scope, shortest span, Unicode and private excerpts",engine,flush=True)
         c.close()
         browser.close()
 

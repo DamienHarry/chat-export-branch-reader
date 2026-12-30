@@ -1,0 +1,64 @@
+[
+  {
+    "title": "A free afternoon by the sea",
+    "current_node": "one",
+    "mapping": {
+      "start": {
+        "parent": null,
+        "message": {
+          "author": {
+            "role": "user"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "I have two hours after lunch. Pick two stops, with a short walk in between."
+            ]
+          }
+        }
+      },
+      "one": {
+        "parent": "start",
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "Visit the Lighthouse at 13:00. Take the quay to the Bookshop, then walk back to the station."
+            ]
+          }
+        }
+      },
+      "two": {
+        "parent": "start",
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "Read for half an hour at the Bookshop. Walk up the long hill to the Windmill for sunset."
+            ]
+          }
+        }
+      },
+      "three": {
+        "parent": "start",
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "Start with the view from the Windmill. Follow the sea wall down to the Lighthouse."
+            ]
+          }
+        }
+      }
+    }
+  }
+]
