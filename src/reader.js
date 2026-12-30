@@ -6,7 +6,10 @@ let zh=snapshotLink ? !!snapshotLink[2] : ["#clues-zh","#three-zh","#zh"].includ
 const labels={
  versions:["Compare two exports","对比两次导出"],
  returnVersions:["← Return to comparison","← 返回导出对比"],
- snapshotLimit:["Choose at most 64 MiB of conversation JSON per export.","每次导出的对话 JSON 合计不能超过 64 MiB。"],
+ snapshotLimit:["Full comparison accepts 64 MiB of JSON per side. Clear A & B and select Follow a phrase to scan larger arrays.","完整对比每侧上限 64 MiB。对话数组更大时，请清空 A 和 B，勾选「追踪旧词」再试。"],
+ focusInvalid:["Enter one phrase of 1–200 characters.","请输入一条 1 至 200 个字符的线索。"],
+ focusKeys:["Too many characters in conversation identifiers.","对话标识的字符总数超出扫描上限。"],
+ focusEmpty:["No readable title or visible message in A contains that phrase. Choose another phrase, then open A again.","A 的可读标题和可见消息中没有找到这句话。请换个词，再打开 A。"],
  clues:["Find with several clues","多线索查找"],
  clueHeading:["Were those words on the same path?","这些线索在同一条路径上吗？"],
  clueLabel:["2–8 clues, one per line","每行一条线索，共 2 至 8 条"],

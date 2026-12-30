@@ -26,6 +26,13 @@
       <span class="pickAction" id="actionB"></span>
     </button>
   </div>
+  <section id="focusChoice" aria-labelledby="focusLabel">
+    <label class="scopeToggle"><input type="checkbox" id="followA" aria-controls="focusDetails"><span id="focusLabel" data-s="focusTitle"></span></label>
+    <div id="focusDetails" hidden>
+      <input id="focusWord" type="search" maxlength="200" aria-describedby="focusNotes" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off">
+      <p id="focusNotes" class="meta" data-s="focusHint"></p>
+    </div>
+  </section>
   <div id="snapNotice" role="status" class="meta"></div>
   <div id="snapStatus" role="alert" hidden></div>
   <div id="snapWaiting">
@@ -74,6 +81,7 @@
       <p data-s="joins"></p>
       <p data-s="messageRule"></p>
       <p data-s="coverage"></p>
+      <p data-s="focusRule"></p>
       <p data-s="scope"></p>
       <p data-s="privacy"></p>
     </details>

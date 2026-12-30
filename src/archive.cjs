@@ -228,7 +228,7 @@ const ChatArchive=(()=>{
     return {push,finish:()=>ensure(phase===3,"invalid")};
   }
 
-  function choice(files,phrase,mode="") {
+  function choice(files,phrase,mode="",subset=false) {
     const total=files.reduce((a,b)=>a+b.size,0);
     let error="";
     if(!files.length)error="zipPick";
@@ -236,14 +236,14 @@ const ChatArchive=(()=>{
     else if(mode){
       if(!["together","any"].includes(mode))error="clueCount";
       else try{CluePaths.phrases(phrase);}catch(e){error=e.message;}
-    }else if(total>LIMIT.bytes && !phrase.trim())error="zipFilter";
+    }else if(total>LIMIT.bytes && !phrase.trim() && !subset)error="zipFilter";
     return {total,error};
   }
 
-  async function collect(files,phrase="",progress=()=>{},active=()=>true,mode="",observe=null) {
-    if (observe && (phrase || mode)) fail("shape");
+  async function collect(files,phrase="",progress=()=>{},active=()=>true,mode="",observe=null,follow=null) {
+    if ((observe||follow) && (phrase || mode) || observe && follow) fail("shape");
     const q=phrase.trim();
-    const {total,error}=choice(files,phrase,mode);
+    const {total,error}=choice(files,phrase,mode,!!follow);
     if(error)fail(error);
     const terms=mode?CluePaths.phrases(q):null;
     let broken=0;
@@ -267,11 +267,35 @@ const ChatArchive=(()=>{
         counts.nodes<=LIMIT.nodes && counts.chars<=LIMIT.chars,"big");
       records.push(record);
     }
+    // Subset comparisons must inspect every ID, including unusable rows,
+    // before discarding unrelated text. Keep positions in the original array.
+    function followPart(json,source,offset,weight){
+      const entries=[];
+      const parsed=parsePart(json,source,budget(),(raw,file,number)=>{
+        const slot=follow.observe(raw,file,number+offset);
+        entries.push(slot);
+        return slot;
+      });
+      scanned+=entries.length;rejected+=parsed.rejected;
+      ensure(scanned<=MAX.records,"zipRecord");
+      let charged=false;
+      for(const slot of entries){
+        if(slot.record)slot.record.number=slot.number;
+        if(follow.accept(slot) && slot.record){
+          keep(slot.record,charged?0:weight());
+          charged=true;
+        }
+      }
+    }
     for(const file of files) {
       const source=file.source;
       report(source);
       let ordinal=0;
       const parser=arrayReader(raw=>{
+        if(follow){
+          followPart("["+raw+"]",source,ordinal++,()=>new TextEncoder().encode(raw).length);
+          return;
+        }
         scanned++;ordinal++;ensure(scanned<=MAX.records,"zipRecord");
         const {records:batch,rejected:bad}=parsePart("["+raw+"]",source);
         rejected+=bad;
@@ -280,7 +304,7 @@ const ChatArchive=(()=>{
           keep(batch[0],new TextEncoder().encode(raw).length);
         }
       });
-      let buffering=!q,detecting=!!q,body=[],used=0,crc=0xffffffff;
+      let buffering=!q&&!follow,detecting=!buffering,body=[],used=0,crc=0xffffffff;
       const decoder=new TextDecoder("utf-8",{fatal:true});
       function receive(text){
         if(detecting){
@@ -318,6 +342,7 @@ const ChatArchive=(()=>{
         receive(decoder.decode());
         ensure(used===file.size && (file.crc===undefined || (crc^0xffffffff)>>>0===file.crc),"zipBad");
         if(!buffering)parser.finish();
+        else if(follow)followPart(body.join(""),source,0,()=>file.size);
         else{
           const result=parsePart(body.join(""),source,observed||budget(),observe);
           rejected+=result.rejected;
@@ -335,7 +360,7 @@ const ChatArchive=(()=>{
       }
       report(source);
     }
-    if(!records.length && !observe)fail(terms?"scanEmpty":q?"zipNone":"noData");
+    if(!records.length && !observe && !follow)fail(terms?"scanEmpty":q?"zipNone":"noData");
     return {records,rejected,scanned,processed,...(terms?{broken}:{})};
   }
   return Object.freeze({inspect,loose,choice,collect,MAX,arrayReader});

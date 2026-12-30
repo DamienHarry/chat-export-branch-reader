@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-oa4iNDyfV9NQMscyu6I5ab93WDH/roMQ7nhc8dq1OJo=' 'sha256-x7LHu4vS3jrLDWZfjfAwaNh8ZD4Xk1+yoCIEV/W1b34=' 'sha256-YXbxua/alC9nUoV09LxT2Xn2Prq9AX9Wxmwg4qLeKEk='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-RBc6YfSdH9eqFm71vVcU/++wUCwSYHxCyHQCStV+Ypc=' 'sha256-8dBZUoSqocrJVxmzz3yhsjPjF8/o+EBp9GVXYgxqfBQ=' 'sha256-ohziQsgc7F4uswnPaF2i4Oco0u3ZmAJP7tFWjrMk7Ag='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Compare two ChatGPT exports locally. Recover an old answer on another branch, find clues along one path and save a masked excerpt offline.">
 <title>Branch Reader · Offline chat export viewer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect fill='%235e438e' width='48' height='48' rx='13'/%3E%3Cpath fill='none' stroke='white' stroke-width='3' d='M14 11v26m0-7C14 17 34 27 34 12'/%3E%3Cg fill='%23f0ce73'%3E%3Ccircle cx='14' cy='11' r='5'/%3E%3Ccircle cx='34' cy='11' r='5'/%3E%3Ccircle cx='14' cy='37' r='5'/%3E%3C/g%3E%3C/svg%3E">
@@ -1096,6 +1096,47 @@ textarea:focus-visible{outline-offset:3px}#clipTerms{border-radius:9px;min-width
   padding: 10px 0;
   justify-content: flex-end;
 }
+#focusChoice {
+  margin: 13px 0 0;
+  padding: 12px 15px;
+  border: 1px solid #e3dce7;
+  background: #fdfcfe;
+  border-radius: 12px;
+}
+.scopeToggle {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 14px;
+  color: #503672;
+  font-weight: 600;
+}
+.scopeToggle input {
+  flex-shrink: 0;
+}
+#focusDetails {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 9px;
+  flex-wrap: wrap;
+}
+#focusWord {
+  flex: 1 1 250px;
+  font-size: 16px;
+}
+#focusWord[readonly] {
+  color: var(--muted);
+  background: #f5f3f6;
+}
+#focusNotes {
+  flex: 2 1 345px;
+}
+#sourceB:disabled {
+  opacity: 1;
+  background: #f2f0f3;
+  color: #625a70;
+}
 </style>
 </head>
 <body>
@@ -1205,6 +1246,13 @@ textarea:focus-visible{outline-offset:3px}#clipTerms{border-radius:9px;min-width
       <span class="pickAction" id="actionB"></span>
     </button>
   </div>
+  <section id="focusChoice" aria-labelledby="focusLabel">
+    <label class="scopeToggle"><input type="checkbox" id="followA" aria-controls="focusDetails"><span id="focusLabel" data-s="focusTitle"></span></label>
+    <div id="focusDetails" hidden>
+      <input id="focusWord" type="search" maxlength="200" aria-describedby="focusNotes" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off">
+      <p id="focusNotes" class="meta" data-s="focusHint"></p>
+    </div>
+  </section>
   <div id="snapNotice" role="status" class="meta"></div>
   <div id="snapStatus" role="alert" hidden></div>
   <div id="snapWaiting">
@@ -1253,6 +1301,7 @@ textarea:focus-visible{outline-offset:3px}#clipTerms{border-radius:9px;min-width
       <p data-s="joins"></p>
       <p data-s="messageRule"></p>
       <p data-s="coverage"></p>
+      <p data-s="focusRule"></p>
       <p data-s="scope"></p>
       <p data-s="privacy"></p>
     </details>
@@ -1815,11 +1864,29 @@ const BranchChanges = (() => {
     "check",
   ];
 
-  function collector() {
+  // A phrase is used on A only. Filter B by the keys of the selected
+  // conversations so a rewritten or removed phrase cannot hide its match.
+  function collector(focus = null) {
     const entries = [],
       index = new Map();
+    const first = typeof focus === "string";
+    let seen = 0,
+      units = 0;
+    const track =
+      focus === null
+        ? null
+        : {
+            first,
+            keys: new Set(),
+            token: first ? {} : focus?.track?.token,
+          };
+    const phrase = first ? focus.trim() : "";
+    if (first && (!phrase || phrase.length > 200 || /[\u0000-\u001f\u007f]/.test(phrase)))
+      fail("focusInvalid");
+    if (track && !first && !focus?.track?.first) fail("focusInvalid");
     function observe(raw, file, number) {
-      if (entries.length >= LIMIT.chats) fail("big");
+      if (++seen > (track ? ChatArchive.MAX.records : LIMIT.chats))
+        fail(track ? "zipRecord" : "big");
       const given = [raw?.id, raw?.conversation_id].filter((x) => x != null);
       const keys = [...new Set(given.filter(validKey))];
       const issue = !keys.length
@@ -1828,15 +1895,30 @@ const BranchChanges = (() => {
           ? "conflict"
           : null;
       const entry = { file, number, key: issue ? null : keys[0], issue, record: null };
-      entries.push(entry);
+      if (track) entry.candidates = keys;
+      else entries.push(entry);
       // Even a malformed entry reserves every possible key.
       for (const key of keys) {
+        if (track && (units += key.length) > 12000000) fail("focusKeys");
         if (index.has(key)) index.set(key, null);
         else index.set(key, entry);
       }
       return entry;
     }
+    function accept(entry) {
+      const keep = first
+        ? entry.record && matching(entry.record, phrase)
+        : entry.candidates.some((key) => focus.track.keys.has(key));
+      if (keep) {
+        if (entries.length >= LIMIT.chats) fail("big");
+        entries.push(entry);
+        for (const key of entry.candidates) track.keys.add(key);
+      } else entry.record = null;
+      delete entry.candidates;
+      return !!keep;
+    }
     function finish(parts) {
+      if (first && !entries.length) fail("focusEmpty");
       let visible = 0,
         review = 0,
         omitted = 0;
@@ -1859,13 +1941,18 @@ const BranchChanges = (() => {
           for (const node of r.nodes.values()) if (node.text) omitted += node.text.omitted;
         }
       }
-      return {
-        entries,
-        index,
-        stats: { parts, records: entries.length, visible, review, omitted },
-      };
+      const stats = { parts, records: entries.length, visible, review, omitted };
+      if (track) {
+        stats.scanned = seen;
+        // Retain only selected keys. Conflicts with excluded records still
+        // show up as null and must not acquire matches after filtering.
+        const selected = new Map();
+        for (const key of track.keys) selected.set(key, index.get(key));
+        return { entries, index: selected, stats, track };
+      }
+      return { entries, index, stats };
     }
-    return { observe, finish };
+    return { observe, accept, finish };
   }
   function parse(raw) {
     if (
@@ -1878,16 +1965,28 @@ const BranchChanges = (() => {
     parsePart(raw, 1, budget(), c.observe);
     return c.finish(1);
   }
-  async function read(sources, progress = () => {}, active = () => true) {
+  async function read(sources, progress = () => {}, active = () => true, focus = null) {
     if (!sources.length || sources.length > LIMIT.files) fail("zipLimit");
     const zip = sources.some((f) => /\.zip$/i.test(f.name) || f.type === "application/zip");
     if (zip && sources.length !== 1) fail("zipOne");
     const files = zip ? (await ChatArchive.inspect(sources[0])).files : ChatArchive.loose(sources);
     if (!active()) fail("zipCanceled");
-    if (files.length > LIMIT.files || files.reduce((n, f) => n + f.size, 0) > LIMIT.bytes)
+    const scoped = focus !== null;
+    if (
+      !scoped &&
+      (files.length > LIMIT.files || files.reduce((n, f) => n + f.size, 0) > LIMIT.bytes)
+    )
       fail("snapshotLimit");
-    const c = collector();
-    await ChatArchive.collect(files, "", progress, active, "", c.observe);
+    const c = collector(focus);
+    await ChatArchive.collect(
+      files,
+      "",
+      progress,
+      active,
+      "",
+      scoped ? null : c.observe,
+      scoped ? c : null,
+    );
     if (!active()) fail("zipCanceled");
     return c.finish(files.length);
   }
@@ -2006,6 +2105,11 @@ const BranchChanges = (() => {
     };
   }
   function compare(older, newer) {
+    if (
+      (older.track || newer.track) &&
+      (!older.track?.first || newer.track?.first || older.track.token !== newer.track?.token)
+    )
+      fail("focusInvalid");
     const pairs = [],
       used = new Set();
     const counts = Object.fromEntries(classes.map((name) => [name, 0]));
@@ -2040,7 +2144,7 @@ const BranchChanges = (() => {
         emit(null, b, b.issue || (older.index.has(b.key) ? "counterpart" : null));
       }
     const stats = {
-      format: "branch-changes/1",
+      format: older.track ? "branch-follow/1" : "branch-changes/1",
       before: { ...older.stats },
       after: { ...newer.stats },
       matched,
@@ -2407,7 +2511,7 @@ const ChatArchive=(()=>{
     return {push,finish:()=>ensure(phase===3,"invalid")};
   }
 
-  function choice(files,phrase,mode="") {
+  function choice(files,phrase,mode="",subset=false) {
     const total=files.reduce((a,b)=>a+b.size,0);
     let error="";
     if(!files.length)error="zipPick";
@@ -2415,14 +2519,14 @@ const ChatArchive=(()=>{
     else if(mode){
       if(!["together","any"].includes(mode))error="clueCount";
       else try{CluePaths.phrases(phrase);}catch(e){error=e.message;}
-    }else if(total>LIMIT.bytes && !phrase.trim())error="zipFilter";
+    }else if(total>LIMIT.bytes && !phrase.trim() && !subset)error="zipFilter";
     return {total,error};
   }
 
-  async function collect(files,phrase="",progress=()=>{},active=()=>true,mode="",observe=null) {
-    if (observe && (phrase || mode)) fail("shape");
+  async function collect(files,phrase="",progress=()=>{},active=()=>true,mode="",observe=null,follow=null) {
+    if ((observe||follow) && (phrase || mode) || observe && follow) fail("shape");
     const q=phrase.trim();
-    const {total,error}=choice(files,phrase,mode);
+    const {total,error}=choice(files,phrase,mode,!!follow);
     if(error)fail(error);
     const terms=mode?CluePaths.phrases(q):null;
     let broken=0;
@@ -2446,11 +2550,35 @@ const ChatArchive=(()=>{
         counts.nodes<=LIMIT.nodes && counts.chars<=LIMIT.chars,"big");
       records.push(record);
     }
+    // Subset comparisons must inspect every ID, including unusable rows,
+    // before discarding unrelated text. Keep positions in the original array.
+    function followPart(json,source,offset,weight){
+      const entries=[];
+      const parsed=parsePart(json,source,budget(),(raw,file,number)=>{
+        const slot=follow.observe(raw,file,number+offset);
+        entries.push(slot);
+        return slot;
+      });
+      scanned+=entries.length;rejected+=parsed.rejected;
+      ensure(scanned<=MAX.records,"zipRecord");
+      let charged=false;
+      for(const slot of entries){
+        if(slot.record)slot.record.number=slot.number;
+        if(follow.accept(slot) && slot.record){
+          keep(slot.record,charged?0:weight());
+          charged=true;
+        }
+      }
+    }
     for(const file of files) {
       const source=file.source;
       report(source);
       let ordinal=0;
       const parser=arrayReader(raw=>{
+        if(follow){
+          followPart("["+raw+"]",source,ordinal++,()=>new TextEncoder().encode(raw).length);
+          return;
+        }
         scanned++;ordinal++;ensure(scanned<=MAX.records,"zipRecord");
         const {records:batch,rejected:bad}=parsePart("["+raw+"]",source);
         rejected+=bad;
@@ -2459,7 +2587,7 @@ const ChatArchive=(()=>{
           keep(batch[0],new TextEncoder().encode(raw).length);
         }
       });
-      let buffering=!q,detecting=!!q,body=[],used=0,crc=0xffffffff;
+      let buffering=!q&&!follow,detecting=!buffering,body=[],used=0,crc=0xffffffff;
       const decoder=new TextDecoder("utf-8",{fatal:true});
       function receive(text){
         if(detecting){
@@ -2497,6 +2625,7 @@ const ChatArchive=(()=>{
         receive(decoder.decode());
         ensure(used===file.size && (file.crc===undefined || (crc^0xffffffff)>>>0===file.crc),"zipBad");
         if(!buffering)parser.finish();
+        else if(follow)followPart(body.join(""),source,0,()=>file.size);
         else{
           const result=parsePart(body.join(""),source,observed||budget(),observe);
           rejected+=result.rejected;
@@ -2514,7 +2643,7 @@ const ChatArchive=(()=>{
       }
       report(source);
     }
-    if(!records.length && !observe)fail(terms?"scanEmpty":q?"zipNone":"noData");
+    if(!records.length && !observe && !follow)fail(terms?"scanEmpty":q?"zipNone":"noData");
     return {records,rejected,scanned,processed,...(terms?{broken}:{})};
   }
   return Object.freeze({inspect,loose,choice,collect,MAX,arrayReader});
@@ -2529,7 +2658,10 @@ let zh=snapshotLink ? !!snapshotLink[2] : ["#clues-zh","#three-zh","#zh"].includ
 const labels={
  versions:["Compare two exports","对比两次导出"],
  returnVersions:["← Return to comparison","← 返回导出对比"],
- snapshotLimit:["Choose at most 64 MiB of conversation JSON per export.","每次导出的对话 JSON 合计不能超过 64 MiB。"],
+ snapshotLimit:["Full comparison accepts 64 MiB of JSON per side. Clear A & B and select Follow a phrase to scan larger arrays.","完整对比每侧上限 64 MiB。对话数组更大时，请清空 A 和 B，勾选「追踪旧词」再试。"],
+ focusInvalid:["Enter one phrase of 1–200 characters.","请输入一条 1 至 200 个字符的线索。"],
+ focusKeys:["Too many characters in conversation identifiers.","对话标识的字符总数超出扫描上限。"],
+ focusEmpty:["No readable title or visible message in A contains that phrase. Choose another phrase, then open A again.","A 的可读标题和可见消息中没有找到这句话。请换个词，再打开 A。"],
  clues:["Find with several clues","多线索查找"],
  clueHeading:["Were those words on the same path?","这些线索在同一条路径上吗？"],
  clueLabel:["2–8 clues, one per line","每行一条线索，共 2 至 8 条"],
@@ -3421,6 +3553,22 @@ document.addEventListener("drop",e=>{
 const SnapUI = (() => {
   const I = (en, cn) => (zh ? cn : en);
   const text = {
+    focusTitle: [
+      "Follow a phrase from A · scan up to 512 MiB per side",
+      "追踪旧词 · 每侧最多扫描 512 MiB",
+    ],
+    focusHint: [
+      "Enter a phrase, then choose A first. B is searched by conversation ID even if the words have changed. Replacing A clears B.",
+      "先填旧词再打开 A。B 按对话标识查找，即使新版本改写了那句话也能找到。替换 A 会清空 B。",
+    ],
+    focusImport: [
+      "Follow mode · 512 MiB of JSON arrays per side · keep up to 64 MiB of matches",
+      "追踪模式 · 每侧可扫描 512 MiB 对话数组，最多保留 64 MiB 匹配记录。",
+    ],
+    focusRule: [
+      "Follow mode searches titles and visible text in A, ignoring case. Only chats with a matching phrase and their candidate IDs in B enter this report. Every entry can reveal duplicate IDs. Limits per side are 512 MiB of arrays, 200,000 scanned records, 16 Mi UTF-16 units per array record and 12 million units in usable conversation identifiers. The ordinary limits still apply to retained results. A JSON object wrapping many records must fit within 64 MiB and counts in full if a record matches.",
+      "追踪模式先在 A 的标题和可见文字中查找旧词，不区分大小写。只保留 A 的命中对话和 B 中标识相关的候选项，所有记录都参与重复标识检查。每侧上限为 512 MiB 对话数组、20 万条扫描记录、单条 16 Mi 个 UTF-16 单元、有效对话标识合计 1200 万个单元。保留的结果仍受完整模式上限约束。把多条对话包在同一对象中的 JSON 必须小于等于 64 MiB，命中任意一条即按整份文件计入。",
+    ],
     heading: ["Where did that answer go?", "以前的回答去哪了？"],
     explain: [
       "Compare two ChatGPT exports on this device. Follow a reply even when the default path has changed.",
@@ -3576,6 +3724,8 @@ const SnapUI = (() => {
     }
     if (!active()) return;
     document.querySelectorAll("[data-s]").forEach((n) => (n.textContent = L(n.dataset.s)));
+    label("focusWord", I("Phrase in the earlier export", "在先前导出中找这句话"));
+    $("focusWord").placeholder = I("A phrase you remember…", "输入还记得的文字…");
     label("reverseExports", I("Swap A and B", "交换 A 和 B"));
     label("snapFilter", I("Filter conversations", "筛选对话"));
     label("turnFilter", I("Filter messages", "筛选消息"));
@@ -3594,12 +3744,22 @@ const SnapUI = (() => {
     } else draw();
   }
   function showSources() {
+    const following = $("followA").checked;
+    const picked = busy() || !!(input.A.data || input.B.data);
+    const needA = following && !input.A.data;
+    $("focusChoice").hidden = !!comparison || (picked && !following);
+    $("followA").disabled = picked;
+    $("focusDetails").hidden = !following;
+    $("focusWord").readOnly = picked;
+    $("sourceB").disabled = needA;
+    $("importHelp").textContent = L(following ? "focusImport" : "import");
     $("sampleExports").hidden = synthetic;
     $("demoExports").hidden = !synthetic;
     $("forgetExports").disabled =
       !slots.some((side) => input[side].reading || input[side].error || input[side].data) &&
+      !following &&
       !wrongDrop;
-    $("reverseExports").disabled = busy() || !slots.some((side) => input[side].data);
+    $("reverseExports").disabled = following || busy() || !slots.some((side) => input[side].data);
     const errors = [];
     for (const side of slots) {
       const s = input[side],
@@ -3619,7 +3779,9 @@ const SnapUI = (() => {
             ]
               .filter(Boolean)
               .join(" · ")
-          : I("Drop ZIP or JSON here", "把 ZIP 或 JSON 拖到这里");
+          : needA && side === "B"
+            ? I("Open A first", "请先打开 A")
+            : I("Drop ZIP or JSON here", "把 ZIP 或 JSON 拖到这里");
       if (s.error) errors.push(side + " · " + s.error());
     }
     if (wrongDrop)
@@ -3629,12 +3791,37 @@ const SnapUI = (() => {
     $("snapNotice").textContent = busy()
       ? I("Reading locally. Clear A & B to stop.", "正在本机读取，清空 A 和 B 即可停止。")
       : comparison
-        ? ""
+        ? following
+          ? scopeMessage()
+          : ""
         : input.A.data
           ? I("A is ready. Choose B.", "A 已就绪，请选择 B。")
           : input.B.data
             ? I("B is ready. Choose A.", "B 已就绪，请选择 A。")
             : "";
+  }
+  function scopeMessage() {
+    const { before: a, after: b } = comparison.stats;
+    return I(
+      "Selected chats only. A kept " +
+        a.records +
+        " of " +
+        a.scanned +
+        " by phrase. B kept " +
+        b.records +
+        " of " +
+        b.scanned +
+        " by ID. Clear A & B to start over.",
+      "仅对比筛选结果。A 扫描 " +
+        a.scanned +
+        " 条，按旧词选中 " +
+        a.records +
+        " 条。B 扫描 " +
+        b.scanned +
+        " 条，按标识选中 " +
+        b.records +
+        " 条。清空 A 和 B 可重新选择。",
+    );
   }
   function blankView() {
     clearTimeout(timeout);
@@ -3666,6 +3853,8 @@ const SnapUI = (() => {
   function clear() {
     input = { A: fresh(), B: fresh() };
     synthetic = flipped = wrongDrop = false;
+    $("followA").checked = false;
+    $("focusWord").value = "";
     saved = null;
     $("snapshotTrail").hidden = true;
     $("trailFrom").textContent = "";
@@ -3690,6 +3879,14 @@ const SnapUI = (() => {
     if (!files.length || !active()) return;
     if (synthetic) clear();
     wrongDrop = false;
+    const scoped = $("followA").checked;
+    if (scoped && which === "B" && !input.A.data) {
+      input.B = { ...fresh(), error: () => I("Open A first.", "请先打开 A。") };
+      showSources();
+      return;
+    }
+    if (scoped && which === "A") input.B = fresh();
+    const focus = scoped ? (which === "A" ? $("focusWord").value : input.A.data) : null;
     const slot = { ...fresh(), reading: true };
     input[which] = slot;
     // Never compare a failed or interrupted replacement against stale data.
@@ -3706,6 +3903,7 @@ const SnapUI = (() => {
           }
         },
         alive,
+        focus,
       );
       if (!alive()) return;
       slot.reading = false;
@@ -3735,7 +3933,7 @@ const SnapUI = (() => {
     }
   }
   function reverse() {
-    if (busy()) return;
+    if (busy() || $("followA").checked) return;
     const key = current()?.a?.key || current()?.b?.key;
     flipped = !flipped;
     [input.A, input.B] = [input.B, input.A];
@@ -4381,6 +4579,14 @@ const SnapUI = (() => {
     $("sourceA").focus({ preventScroll: true });
   };
   $("reverseExports").onclick = reverse;
+  $("followA").onchange = () => {
+    if (busy() || input.A.data || input.B.data) return;
+    const value = $("followA").checked;
+    clear();
+    $("followA").checked = value;
+    showSources();
+    if (value) $("focusWord").focus();
+  };
   for (const side of slots) {
     const picker = $("snapFile" + side);
     $("source" + side).onclick = () => picker.click();

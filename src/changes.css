@@ -868,3 +868,44 @@
   padding: 10px 0;
   justify-content: flex-end;
 }
+#focusChoice {
+  margin: 13px 0 0;
+  padding: 12px 15px;
+  border: 1px solid #e3dce7;
+  background: #fdfcfe;
+  border-radius: 12px;
+}
+.scopeToggle {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 14px;
+  color: #503672;
+  font-weight: 600;
+}
+.scopeToggle input {
+  flex-shrink: 0;
+}
+#focusDetails {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 9px;
+  flex-wrap: wrap;
+}
+#focusWord {
+  flex: 1 1 250px;
+  font-size: 16px;
+}
+#focusWord[readonly] {
+  color: var(--muted);
+  background: #f5f3f6;
+}
+#focusNotes {
+  flex: 2 1 345px;
+}
+#sourceB:disabled {
+  opacity: 1;
+  background: #f2f0f3;
+  color: #625a70;
+}

@@ -5,17 +5,20 @@
 const fs = require("node:fs");
 const { open, stat } = require("node:fs/promises");
 const B = require("./src/snapshots.cjs");
-const usage = `Usage: node compare.cjs BEFORE AFTER [--rows] [--check]
+const usage = `Usage: node compare.cjs BEFORE AFTER [--rows] [--check] [--follow]
        node compare.cjs --before A1.json --before A2.json --after B.zip [--rows] [--check]
 
 Use one ZIP or 1–64 UTF-8 conversation JSON files per side.
 The limit is 64 MiB of conversation data per side. ZIP attachments are skipped.
+--follow reads one phrase from standard input. Find matching chats in BEFORE,
+then follow their IDs in AFTER even if the words changed. Scan up to 512 MiB
+of JSON arrays per side. Output describes this subset only.
 Default output contains counts only. --rows adds status and numbered positions.
 --check exits 1 on any visible difference or unresolved comparison.
 Invalid inputs, unsupported ZIPs and read errors exit 2.`;
 
 function options(args) {
-  const inputs = { before: [], after: [], rows: false, check: false };
+  const inputs = { before: [], after: [], rows: false, check: false, follow: false };
   const plain = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -23,7 +26,7 @@ function options(args) {
       const file = args[++i];
       if (!file || file.startsWith("-")) throw Error("usage");
       inputs[arg.slice(2)].push(file);
-    } else if (arg === "--rows" || arg === "--check") {
+    } else if (arg === "--rows" || arg === "--check" || arg === "--follow") {
       const flag = arg.slice(2);
       if (inputs[flag]) throw Error("usage");
       inputs[flag] = true;
@@ -39,21 +42,21 @@ function options(args) {
     if (!files.length || files.length > 64) throw Error("usage");
   return inputs;
 }
-async function load(paths) {
+async function load(paths, focus = null) {
   if (paths.length > 1 && paths.some((name) => /\.zip$/i.test(name))) throw Error("zipOne");
   let total = 0;
   const sources = [];
   for (const name of paths) {
     const info = await stat(name);
     if (!info.isFile()) throw Error("file");
-    if (!/\.zip$/i.test(name) && (total += info.size) > 64 * 1024 * 1024)
-      throw Error("snapshotLimit");
+    if (!/\.zip$/i.test(name) && (total += info.size) > (focus === null ? 64 : 512) * 1024 * 1024)
+      throw Error(focus === null ? "snapshotLimit" : "zipLimit");
     // openAsBlob uses disk-backed slices. Older Node 18 can still handle
     // small inputs without buffering large ZIPs just to read the directory.
     let file;
     if (typeof fs.openAsBlob === "function") file = await fs.openAsBlob(name);
     else {
-      if (info.size > 64 * 1024 * 1024) throw Error("oldNode");
+      if (Math.max(total, info.size) > 64 * 1024 * 1024) throw Error("oldNode");
       const handle = await open(name, "r");
       try {
         file = new Blob([await handle.readFile()]);
@@ -68,16 +71,31 @@ async function load(paths) {
       slice: (...args) => file.slice(...args),
     });
   }
-  return B.read(sources);
+  return B.read(sources, undefined, undefined, focus);
+}
+async function phrase() {
+  if (process.stdin.isTTY) throw Error("focusInvalid");
+  let length = 0;
+  const parts = [];
+  for await (const part of process.stdin) {
+    length += part.length;
+    if (length > 1024) throw Error("focusInvalid");
+    parts.push(part);
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(parts)).trim();
+  } catch {
+    throw Error("focusInvalid");
+  }
 }
 async function main(args) {
   if (args.length === 1 && args[0] === "--help") {
     console.log(usage);
     return 0;
   }
-  const { before, after, rows, check } = options(args);
-  const a = await load(before),
-    b = await load(after);
+  const { before, after, rows, check, follow } = options(args);
+  const a = await load(before, follow ? await phrase() : null),
+    b = await load(after, follow ? a : null);
   const comparison = B.compare(a, b);
   console.log(JSON.stringify(B.report(comparison, rows), null, 2));
   return check && comparison.stats.counts.same !== comparison.pairs.length ? 1 : 0;
@@ -90,7 +108,13 @@ if (require.main === module)
     (e) => {
       const messages = {
         usage,
-        oldNode: "Use Node.js 22 or newer to read large ZIP archives.",
+        oldNode: "Use Node.js 22 or newer for inputs above 64 MiB.",
+        zipLimit: "Use at most 64 parts and 512 MiB of conversation JSON per side.",
+        zipArray: "Use top-level conversation arrays for files over 64 MiB.",
+        zipRecord: "Up to 200,000 array entries per side, each at most 16 Mi characters.",
+        focusInvalid: "Pipe a single UTF-8 line of 1–200 characters into --follow.",
+        focusKeys: "The combined identifiers exceed the scan limit.",
+        focusEmpty: "No visible match in the earlier export.",
         big: "One export exceeds the local comparison limits.",
         snapshotLimit: "Choose up to 64 conversation files and 64 MiB per side.",
         zipOne: "Choose one ZIP per side or a group of extracted JSON files.",

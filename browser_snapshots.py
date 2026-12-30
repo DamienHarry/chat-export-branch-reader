@@ -279,6 +279,42 @@ def main():
         expect(get("#countPairs")).to_have_text("82 / 82")
         expect(get("[data-mode=check] strong")).to_have_text("82")
         assert json.loads(save("#downloadCounts"))["matched"] == 0
+        click("#forgetExports")
+        get("#followA").check()
+        expect(get("#sourceB")).to_be_disabled()
+        get("#focusWord").fill("PRIVATE-NO-HIT")
+        put("A", data(sample("before")))
+        expect(get("#snapStatus")).to_be_visible()
+        expect(get("#sourceB")).to_be_disabled()
+        assert "PRIVATE-NO-HIT" not in get("#snapStatus").text_content()
+        get("#focusWord").fill("18:30")
+        put("A", data(sample("before")))
+        expect(get("#sourceB")).to_be_enabled()
+        expect(get("#followA")).to_be_disabled()
+        expect(get("#focusWord")).to_have_attribute("readonly", "")
+        put("B", data(archive([("conversations.json", sample("after"))]), "later.zip"))
+        expect(get("#countPairs")).to_have_text("1 / 1")
+        expect(get("#pairTitle")).to_have_text("Doors open")
+        expect(get("#snapNotice")).to_contain_text("A kept 1 of 4")
+        expect(get("#reverseExports")).to_be_disabled()
+        expect(get(".snapCard.isB")).to_contain_text("19:30")
+        assert "18:30" not in get(".snapCard.isB").text_content()
+        report=save("#downloadCounts")
+        assert "18:30" not in report
+        assert json.loads(report)["format"]=="branch-follow/1"
+        assert json.loads(report)["after"]["scanned"]==4
+        # A replacement forces a fresh B scan even if it is the same file.
+        put("A", data(sample("before")))
+        expect(get("#snapReview")).to_be_hidden()
+        expect(get("#sourceB")).to_be_enabled()
+        expect(source("B")).to_contain_text("Drop")
+        drop("#sourceB .token", [])
+        expect(get("#countPairs")).to_have_text("1 / 1")
+        expect(get("#pairBadge")).to_have_text("Only in A")
+        assert json.loads(save("#downloadCounts"))["matched"] == 0
+        click("#forgetExports")
+        expect(get("#focusWord")).to_have_value("")
+        assert not get("#followA").is_checked()
         assert not errors, errors
         ctx.close()
         browser.close()

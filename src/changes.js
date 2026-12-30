@@ -3,6 +3,22 @@
 const SnapUI = (() => {
   const I = (en, cn) => (zh ? cn : en);
   const text = {
+    focusTitle: [
+      "Follow a phrase from A · scan up to 512 MiB per side",
+      "追踪旧词 · 每侧最多扫描 512 MiB",
+    ],
+    focusHint: [
+      "Enter a phrase, then choose A first. B is searched by conversation ID even if the words have changed. Replacing A clears B.",
+      "先填旧词再打开 A。B 按对话标识查找，即使新版本改写了那句话也能找到。替换 A 会清空 B。",
+    ],
+    focusImport: [
+      "Follow mode · 512 MiB of JSON arrays per side · keep up to 64 MiB of matches",
+      "追踪模式 · 每侧可扫描 512 MiB 对话数组，最多保留 64 MiB 匹配记录。",
+    ],
+    focusRule: [
+      "Follow mode searches titles and visible text in A, ignoring case. Only chats with a matching phrase and their candidate IDs in B enter this report. Every entry can reveal duplicate IDs. Limits per side are 512 MiB of arrays, 200,000 scanned records, 16 Mi UTF-16 units per array record and 12 million units in usable conversation identifiers. The ordinary limits still apply to retained results. A JSON object wrapping many records must fit within 64 MiB and counts in full if a record matches.",
+      "追踪模式先在 A 的标题和可见文字中查找旧词，不区分大小写。只保留 A 的命中对话和 B 中标识相关的候选项，所有记录都参与重复标识检查。每侧上限为 512 MiB 对话数组、20 万条扫描记录、单条 16 Mi 个 UTF-16 单元、有效对话标识合计 1200 万个单元。保留的结果仍受完整模式上限约束。把多条对话包在同一对象中的 JSON 必须小于等于 64 MiB，命中任意一条即按整份文件计入。",
+    ],
     heading: ["Where did that answer go?", "以前的回答去哪了？"],
     explain: [
       "Compare two ChatGPT exports on this device. Follow a reply even when the default path has changed.",
@@ -158,6 +174,8 @@ const SnapUI = (() => {
     }
     if (!active()) return;
     document.querySelectorAll("[data-s]").forEach((n) => (n.textContent = L(n.dataset.s)));
+    label("focusWord", I("Phrase in the earlier export", "在先前导出中找这句话"));
+    $("focusWord").placeholder = I("A phrase you remember…", "输入还记得的文字…");
     label("reverseExports", I("Swap A and B", "交换 A 和 B"));
     label("snapFilter", I("Filter conversations", "筛选对话"));
     label("turnFilter", I("Filter messages", "筛选消息"));
@@ -176,12 +194,22 @@ const SnapUI = (() => {
     } else draw();
   }
   function showSources() {
+    const following = $("followA").checked;
+    const picked = busy() || !!(input.A.data || input.B.data);
+    const needA = following && !input.A.data;
+    $("focusChoice").hidden = !!comparison || (picked && !following);
+    $("followA").disabled = picked;
+    $("focusDetails").hidden = !following;
+    $("focusWord").readOnly = picked;
+    $("sourceB").disabled = needA;
+    $("importHelp").textContent = L(following ? "focusImport" : "import");
     $("sampleExports").hidden = synthetic;
     $("demoExports").hidden = !synthetic;
     $("forgetExports").disabled =
       !slots.some((side) => input[side].reading || input[side].error || input[side].data) &&
+      !following &&
       !wrongDrop;
-    $("reverseExports").disabled = busy() || !slots.some((side) => input[side].data);
+    $("reverseExports").disabled = following || busy() || !slots.some((side) => input[side].data);
     const errors = [];
     for (const side of slots) {
       const s = input[side],
@@ -201,7 +229,9 @@ const SnapUI = (() => {
             ]
               .filter(Boolean)
               .join(" · ")
-          : I("Drop ZIP or JSON here", "把 ZIP 或 JSON 拖到这里");
+          : needA && side === "B"
+            ? I("Open A first", "请先打开 A")
+            : I("Drop ZIP or JSON here", "把 ZIP 或 JSON 拖到这里");
       if (s.error) errors.push(side + " · " + s.error());
     }
     if (wrongDrop)
@@ -211,12 +241,37 @@ const SnapUI = (() => {
     $("snapNotice").textContent = busy()
       ? I("Reading locally. Clear A & B to stop.", "正在本机读取，清空 A 和 B 即可停止。")
       : comparison
-        ? ""
+        ? following
+          ? scopeMessage()
+          : ""
         : input.A.data
           ? I("A is ready. Choose B.", "A 已就绪，请选择 B。")
           : input.B.data
             ? I("B is ready. Choose A.", "B 已就绪，请选择 A。")
             : "";
+  }
+  function scopeMessage() {
+    const { before: a, after: b } = comparison.stats;
+    return I(
+      "Selected chats only. A kept " +
+        a.records +
+        " of " +
+        a.scanned +
+        " by phrase. B kept " +
+        b.records +
+        " of " +
+        b.scanned +
+        " by ID. Clear A & B to start over.",
+      "仅对比筛选结果。A 扫描 " +
+        a.scanned +
+        " 条，按旧词选中 " +
+        a.records +
+        " 条。B 扫描 " +
+        b.scanned +
+        " 条，按标识选中 " +
+        b.records +
+        " 条。清空 A 和 B 可重新选择。",
+    );
   }
   function blankView() {
     clearTimeout(timeout);
@@ -248,6 +303,8 @@ const SnapUI = (() => {
   function clear() {
     input = { A: fresh(), B: fresh() };
     synthetic = flipped = wrongDrop = false;
+    $("followA").checked = false;
+    $("focusWord").value = "";
     saved = null;
     $("snapshotTrail").hidden = true;
     $("trailFrom").textContent = "";
@@ -272,6 +329,14 @@ const SnapUI = (() => {
     if (!files.length || !active()) return;
     if (synthetic) clear();
     wrongDrop = false;
+    const scoped = $("followA").checked;
+    if (scoped && which === "B" && !input.A.data) {
+      input.B = { ...fresh(), error: () => I("Open A first.", "请先打开 A。") };
+      showSources();
+      return;
+    }
+    if (scoped && which === "A") input.B = fresh();
+    const focus = scoped ? (which === "A" ? $("focusWord").value : input.A.data) : null;
     const slot = { ...fresh(), reading: true };
     input[which] = slot;
     // Never compare a failed or interrupted replacement against stale data.
@@ -288,6 +353,7 @@ const SnapUI = (() => {
           }
         },
         alive,
+        focus,
       );
       if (!alive()) return;
       slot.reading = false;
@@ -317,7 +383,7 @@ const SnapUI = (() => {
     }
   }
   function reverse() {
-    if (busy()) return;
+    if (busy() || $("followA").checked) return;
     const key = current()?.a?.key || current()?.b?.key;
     flipped = !flipped;
     [input.A, input.B] = [input.B, input.A];
@@ -963,6 +1029,14 @@ const SnapUI = (() => {
     $("sourceA").focus({ preventScroll: true });
   };
   $("reverseExports").onclick = reverse;
+  $("followA").onchange = () => {
+    if (busy() || input.A.data || input.B.data) return;
+    const value = $("followA").checked;
+    clear();
+    $("followA").checked = value;
+    showSources();
+    if (value) $("focusWord").focus();
+  };
   for (const side of slots) {
     const picker = $("snapFile" + side);
     $("source" + side).onclick = () => picker.click();

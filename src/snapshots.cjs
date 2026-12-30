@@ -1,6 +1,6 @@
 "use strict";
 // Node imports
-const { parsePart, trace, LIMIT, sharedPrefix, budget } = require("./engine.cjs");
+const { parsePart, trace, LIMIT, sharedPrefix, budget, matching } = require("./engine.cjs");
 const ChatArchive = require("./archive.cjs");
 // Browser code
 // Pair conversations by unambiguous export keys and turns by mapping keys.
@@ -28,11 +28,29 @@ const BranchChanges = (() => {
     "check",
   ];
 
-  function collector() {
+  // A phrase is used on A only. Filter B by the keys of the selected
+  // conversations so a rewritten or removed phrase cannot hide its match.
+  function collector(focus = null) {
     const entries = [],
       index = new Map();
+    const first = typeof focus === "string";
+    let seen = 0,
+      units = 0;
+    const track =
+      focus === null
+        ? null
+        : {
+            first,
+            keys: new Set(),
+            token: first ? {} : focus?.track?.token,
+          };
+    const phrase = first ? focus.trim() : "";
+    if (first && (!phrase || phrase.length > 200 || /[\u0000-\u001f\u007f]/.test(phrase)))
+      fail("focusInvalid");
+    if (track && !first && !focus?.track?.first) fail("focusInvalid");
     function observe(raw, file, number) {
-      if (entries.length >= LIMIT.chats) fail("big");
+      if (++seen > (track ? ChatArchive.MAX.records : LIMIT.chats))
+        fail(track ? "zipRecord" : "big");
       const given = [raw?.id, raw?.conversation_id].filter((x) => x != null);
       const keys = [...new Set(given.filter(validKey))];
       const issue = !keys.length
@@ -41,15 +59,30 @@ const BranchChanges = (() => {
           ? "conflict"
           : null;
       const entry = { file, number, key: issue ? null : keys[0], issue, record: null };
-      entries.push(entry);
+      if (track) entry.candidates = keys;
+      else entries.push(entry);
       // Even a malformed entry reserves every possible key.
       for (const key of keys) {
+        if (track && (units += key.length) > 12000000) fail("focusKeys");
         if (index.has(key)) index.set(key, null);
         else index.set(key, entry);
       }
       return entry;
     }
+    function accept(entry) {
+      const keep = first
+        ? entry.record && matching(entry.record, phrase)
+        : entry.candidates.some((key) => focus.track.keys.has(key));
+      if (keep) {
+        if (entries.length >= LIMIT.chats) fail("big");
+        entries.push(entry);
+        for (const key of entry.candidates) track.keys.add(key);
+      } else entry.record = null;
+      delete entry.candidates;
+      return !!keep;
+    }
     function finish(parts) {
+      if (first && !entries.length) fail("focusEmpty");
       let visible = 0,
         review = 0,
         omitted = 0;
@@ -72,13 +105,18 @@ const BranchChanges = (() => {
           for (const node of r.nodes.values()) if (node.text) omitted += node.text.omitted;
         }
       }
-      return {
-        entries,
-        index,
-        stats: { parts, records: entries.length, visible, review, omitted },
-      };
+      const stats = { parts, records: entries.length, visible, review, omitted };
+      if (track) {
+        stats.scanned = seen;
+        // Retain only selected keys. Conflicts with excluded records still
+        // show up as null and must not acquire matches after filtering.
+        const selected = new Map();
+        for (const key of track.keys) selected.set(key, index.get(key));
+        return { entries, index: selected, stats, track };
+      }
+      return { entries, index, stats };
     }
-    return { observe, finish };
+    return { observe, accept, finish };
   }
   function parse(raw) {
     if (
@@ -91,16 +129,28 @@ const BranchChanges = (() => {
     parsePart(raw, 1, budget(), c.observe);
     return c.finish(1);
   }
-  async function read(sources, progress = () => {}, active = () => true) {
+  async function read(sources, progress = () => {}, active = () => true, focus = null) {
     if (!sources.length || sources.length > LIMIT.files) fail("zipLimit");
     const zip = sources.some((f) => /\.zip$/i.test(f.name) || f.type === "application/zip");
     if (zip && sources.length !== 1) fail("zipOne");
     const files = zip ? (await ChatArchive.inspect(sources[0])).files : ChatArchive.loose(sources);
     if (!active()) fail("zipCanceled");
-    if (files.length > LIMIT.files || files.reduce((n, f) => n + f.size, 0) > LIMIT.bytes)
+    const scoped = focus !== null;
+    if (
+      !scoped &&
+      (files.length > LIMIT.files || files.reduce((n, f) => n + f.size, 0) > LIMIT.bytes)
+    )
       fail("snapshotLimit");
-    const c = collector();
-    await ChatArchive.collect(files, "", progress, active, "", c.observe);
+    const c = collector(focus);
+    await ChatArchive.collect(
+      files,
+      "",
+      progress,
+      active,
+      "",
+      scoped ? null : c.observe,
+      scoped ? c : null,
+    );
     if (!active()) fail("zipCanceled");
     return c.finish(files.length);
   }
@@ -219,6 +269,11 @@ const BranchChanges = (() => {
     };
   }
   function compare(older, newer) {
+    if (
+      (older.track || newer.track) &&
+      (!older.track?.first || newer.track?.first || older.track.token !== newer.track?.token)
+    )
+      fail("focusInvalid");
     const pairs = [],
       used = new Set();
     const counts = Object.fromEntries(classes.map((name) => [name, 0]));
@@ -253,7 +308,7 @@ const BranchChanges = (() => {
         emit(null, b, b.issue || (older.index.has(b.key) ? "counterpart" : null));
       }
     const stats = {
-      format: "branch-changes/1",
+      format: older.track ? "branch-follow/1" : "branch-changes/1",
       before: { ...older.stats },
       after: { ...newer.stats },
       matched,

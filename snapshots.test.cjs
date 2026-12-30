@@ -363,3 +363,134 @@ test("a long reversed chain with many sibling endpoints shares its prefix withou
   assert.equal(row.diff.summary.movedOff, 1);
   assert.equal(B.details(row)[0].id, "s1");
 });
+
+function subset(sources, focus) {
+  return B.read(sources, undefined, undefined, focus);
+}
+const packet = (...rows) => file(JSON.stringify(rows));
+test("a follow-up scan can find a replacement even when the original phrase has vanished", async () => {
+  const [before, after] = B.samples();
+  const left = await subset([packet(...before)], "18:30");
+  const right = await subset([packet(...after)], left);
+  const result = B.compare(left, right),
+    out = B.report(result, true);
+  assert.equal(out.format, "branch-follow/1");
+  assert.equal(out.before.scanned, 4);
+  assert.equal(out.after.scanned, 4);
+  assert.equal(out.before.records, 1);
+  assert.equal(out.after.records, 1);
+  assert.equal(out.counts.changed, 1);
+  assert.equal(out.counts.after, 0);
+  assert.equal(left.index.size, 1);
+  assert.equal(right.index.size, 1);
+  assert.deepEqual(out.rows[0].a, [1, 2]);
+  assert.deepEqual(out.rows[0].b, [1, 4]);
+  assert.match(B.details(result.pairs[0])[0].after.body, /19:30/);
+  assert.doesNotMatch(JSON.stringify(out), /18:30|19:30|Doors|hall/);
+  await assert.rejects(subset([packet(...after)], "18:30"), /focusEmpty/);
+});
+test("following an old phrase never matches unrelated conversations in B by that phrase", async () => {
+  const [before] = B.samples();
+  const left = await subset([packet(...before)], "lantern bay");
+  const right = await subset([packet(specimen("same-text-other-id"))], left);
+  const result = B.compare(left, right);
+  assert.equal(result.stats.counts.before, 1);
+  assert.equal(result.stats.counts.after, 0);
+  assert.equal(result.stats.after.scanned, 1);
+  assert.equal(result.stats.after.records, 0);
+  assert.deepEqual([...right.index], []);
+  const noRecords = await subset([file("[]")], left);
+  assert.equal(B.compare(left, noRecords).stats.counts.before, 1);
+});
+test("a rejected, unselected or conflicting ID blocks pairing across chunks and files", async () => {
+  const [before, after] = B.samples();
+  for (const conflict of [
+    { id: "board" },
+    {
+      ...specimen("board"),
+      title: "Different",
+      mapping: { q: specimen().mapping.q },
+      current_node: "q",
+    },
+    { id: "c", conversation_id: "board" },
+  ]) {
+    const left = await subset([packet(conflict), packet(...before)], "Lantern Bay");
+    const right = await subset([packet(...after)], left);
+    assert.equal(left.stats.records, 1);
+    assert.equal(left.stats.scanned, 5);
+    assert.equal(left.entries[0].issue, "duplicate");
+    assert.equal(B.compare(left, right).stats.counts.check, 2);
+    const clean = await subset([packet(...before)], "Lantern Bay");
+    const dirty = await subset([packet(...after), packet(conflict)], clean);
+    const output = B.compare(clean, dirty).stats;
+    assert.equal(output.matched, 0);
+    assert.equal(output.counts.check, 3);
+    assert.equal(output.counts.before, 0);
+  }
+});
+test("focus groups are directional and cannot be inadvertently mixed with full views", async () => {
+  const sample = packet(specimen());
+  const a = await subset([sample], "night");
+  const b = await subset([sample], a);
+  const another = await subset([sample], "night");
+  const full = await B.read([sample]);
+  assert.equal(B.compare(a, b).stats.counts.same, 1);
+  for (const pair of [
+    [a, a],
+    [b, a],
+    [a, full],
+    [full, b],
+    [full, a],
+    [another, b],
+  ])
+    assert.throws(() => B.compare(...pair), /focusInvalid/);
+  for (const bad of [full, b, {}, false, " ", "a\nb", "a".repeat(201)])
+    await assert.rejects(subset([sample], bad), /focusInvalid/);
+  const big = file("[]");
+  Object.defineProperty(big, "size", { value: 512 * 1024 * 1024 + 1 });
+  await assert.rejects(subset([big], "bay"), /zipLimit/);
+});
+test("follow mode preserves array positions and UTF-8 in one-byte chunks and wrapped objects", async () => {
+  const [before, after] = B.samples(true);
+  const bytes = Buffer.from("\ufeff" + JSON.stringify([{}, ...before]));
+  const stream = () =>
+    new ReadableStream({
+      start(c) {
+        for (const octet of bytes) c.enqueue(Uint8Array.of(octet));
+        c.close();
+      },
+    });
+  const left = await subset([{ name: "a.json", stream, size: bytes.length }], "灯塔湾");
+  const right = await subset([file(JSON.stringify({ conversations: after }))], left);
+  const report = B.report(B.compare(left, right), true);
+  assert.equal(report.messages.movedOff, 1);
+  assert.deepEqual(report.rows[0].a, [1, 2]);
+  assert.deepEqual(report.rows[0].b, [1, 3]);
+  await assert.rejects(subset([packet(...before), file("[{},")], "灯塔湾"), /invalid/);
+});
+test("a phrase piped on stdin stays out of CLI reports, diagnostics and argv", () => {
+  const cli = (input, ...args) =>
+    spawnSync(
+      process.execPath,
+      [here("compare.cjs"), "examples/before.json", "examples/after.json", "--follow", ...args],
+      { cwd: __dirname, encoding: "utf8", input },
+    );
+  const found = cli("18:30\r\n", "--rows", "--check");
+  assert.equal(found.status, 1, found.stderr);
+  const output = JSON.parse(found.stdout);
+  assert.equal(output.format, "branch-follow/1");
+  assert.equal(output.messages.edited, 1);
+  assert.doesNotMatch(found.stdout + found.stderr, /18:30|19:30/);
+  for (const input of [
+    "",
+    "SECRET-PHRASE",
+    "SECRET-PHRASE\nLINE2",
+    "x".repeat(1025),
+    Buffer.from([255]),
+  ]) {
+    const error = cli(input);
+    assert.equal(error.status, 2);
+    assert.equal(error.stdout, "");
+    assert.doesNotMatch(error.stderr, /SECRET-PHRASE/);
+  }
+});
