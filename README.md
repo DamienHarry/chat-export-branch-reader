@@ -1,14 +1,14 @@
 # Chat Export Branch Reader
 
-**Where did that answer go?** Compare two ChatGPT exports, jump to the earlier answer on a different branch, or see exactly which words changed. One HTML file. Your conversations stay on your device.
+**Where did that answer go?** Compare ChatGPT or Claude account exports, recover a reply from another branch and see which words changed. One offline HTML file. Your conversations stay on your device.
 
-[**Find the old answer**](https://damienharry.github.io/chat-export-branch-reader/#rewind) · [**Download HTML · v1.1.0**](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.1.0/chat-export-branch-reader.html) · [Spot an edit](https://damienharry.github.io/chat-export-branch-reader/#rewritten) · [Open one export](https://damienharry.github.io/chat-export-branch-reader/) · [Download current source](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip) · [中文说明](#chinese-guide) · [Issues](https://github.com/DamienHarry/chat-export-branch-reader/issues)
+[**Try ChatGPT**](https://damienharry.github.io/chat-export-branch-reader/#rewind) · [**Try Claude and ChatGPT**](https://damienharry.github.io/chat-export-branch-reader/#claude) · [Open your files](https://damienharry.github.io/chat-export-branch-reader/) · [Command line](#check-two-exports-from-a-terminal) · [中文说明](#chinese-guide)
 
 [![Both exports contain 11 visible messages. The newer one opens on Pine Valley, but the original Lantern Bay answer is still on path 2.](rewind.png)](https://damienharry.github.io/chat-export-branch-reader/#rewind)
 
-**Offline use** · Download `chat-export-branch-reader.html` and open it in a modern browser for ZIP search, branch comparison and masked excerpts. No installation is required. To use the current source ZIP, extract it and open `index.html`.
+**Offline use** · [Open the app](https://damienharry.github.io/chat-export-branch-reader/) and choose **Save app**. Or [download the source ZIP](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip), extract it and open `index.html`. The standalone command lives in [dist/compare.cjs](dist/compare.cjs).
 
-[Release notes](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.1.0) · [SHA-256 checksums](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.1.0/SHA256SUMS.txt) · [Earlier versions](https://github.com/DamienHarry/chat-export-branch-reader/releases)
+[ChatGPT-only release · v1.1.0](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.1.0) · [All releases](https://github.com/DamienHarry/chat-export-branch-reader/releases) · [Issues](https://github.com/DamienHarry/chat-export-branch-reader/issues)
 
 ## Eleven messages in each export. Three different surprises.
 
@@ -18,9 +18,19 @@
 
 Try the fictional files yourself with [A](examples/before.json) and [B](examples/after.json). The two “Station notes” have the same title but different IDs, so each stands alone. [Check the expected counts](examples/branch-changes.json).
 
-For your own history, choose **Compare two exports**. Pick one ZIP or a group of JSON parts on each side. Both sides should come from the same account. Keep A earlier and B later. The app never infers chronology from filenames or dates.
+For your own history, choose **Compare two exports**. Pick one ZIP or a group of JSON parts on each side. Use the same account for each app on both sides. Keep A earlier and B later. The app never infers chronology from filenames or dates.
 
 **Looking for a line from a very large archive?** Before choosing files, enable **Follow a phrase from A**. Type `18:30` for the example. The reader finds those words in A, then looks for the same conversation ID in B even if that line changed. This mode can scan up to 512 MiB of JSON arrays per side. Its [report](examples/branch-follow.json) only covers the selected conversations. [Matching rules, large examples and report fields](COMPARISON.md).
+
+## Same title, same ID, two different apps
+
+[Open the mixed example](https://damienharry.github.io/chat-export-branch-reader/#claude). Two chats called **Print pickup** deliberately share a conversation ID. Their positions switch in B. The ChatGPT conversation about the red print is unchanged. In the Claude conversation, the default reply switches from locker **17** to locker **42**. Choose **Open original in B** to read the earlier answer, then **Return to comparison**.
+
+[![Two Print pickup chats are paired within their own apps. The earlier reply about locker 17 is on the second Claude branch.](account-en.png)](https://damienharry.github.io/chat-export-branch-reader/#claude)
+
+[Earlier JSON](examples/account/before.json) · [Later JSON](examples/account/after.json) · [Expected counts](examples/account/counts.json) · [How matching works](COMPARISON.md#chatgpt-and-claude-in-one-library)
+
+The reader identifies the source format of each record. Use two exports from the same account **within each app**. When the JSON has no parent links, **Read in file order** shows the original list with a warning. Adjacent replies may be alternatives. The reader does not use their order to certify a shared path or a match across exports.
 
 ## Find the alternate answer in 30 seconds
 
@@ -92,10 +102,11 @@ Choose an alternative with **Compare with** or its arrow buttons. **Swap paths**
 Choose **Open ZIP or JSON** or drop one export ZIP on the page. The reader checks the archive directory and decompresses only the conversation files you select. If you already extracted the archive, select one or more JSON files together. A successful import replaces the previous set. Files stay separate, including duplicate records. The file number and record position help locate the original.
 
 - ZIP and ZIP64 support covers a single unencrypted archive using Store or Deflate. Look for `conversations.json`, `conversation.json` or numbered parts such as `conversations-000.json`, all in one directory. If there are duplicate names or multiple folders of conversations, extract one set first. Browsers without raw Deflate support can open the extracted files.
-- Input can be a UTF-8 array of conversations, a single conversation with a `mapping`, or an object containing a `conversations` array. HTML and attachment contents are unsupported.
-- A conversation is a tree of nodes linked by `parent`. The reader starts at the nearest visible message at or above `current_node`, then offers other visible endpoints. Without a valid current path, review the chosen path manually.
-- Search is a case-insensitive substring match. A title match opens the default path. Otherwise the first matching visible message in mapping order leads to a path that contains it. Results are grouped by conversation.
-- Text comes from string parts of user and assistant `text` or `multimodal_text` messages. Messages marked hidden, tool recipients and other roles and content types are skipped. Non-text parts in supported messages are counted. Unknown formats can omit content.
+- Input can be a UTF-8 array of conversations, one ChatGPT `mapping` or Claude `chat_messages` conversation, or an object containing a `conversations` array. HTML and attachment contents are unsupported.
+- ChatGPT conversations use a tree of nodes linked by `parent`. The reader starts at the nearest visible message at or above `current_node`, then offers other visible endpoints. Without a valid current path, review the chosen path manually.
+- Claude account exports use `uuid`, `chat_messages`, `parent_message_uuid` and `current_leaf_message_uuid`. Only human and assistant text is shown. Structured text blocks take priority over legacy text. Thinking blocks, tool results and attachment bodies are excluded. Lists without parent links support ordinary reading and search. Claude Code logs and live API responses are outside this format.
+- Search is a case-insensitive substring match. A title match opens the default path. Otherwise the first matching visible message in input order leads to a path that contains it. Results are grouped by conversation.
+- For ChatGPT, text comes from string parts of user and assistant `text` or `multimodal_text` messages. Messages marked hidden, tool recipients and other roles and content types are skipped. Non-text parts in supported messages are counted. Unknown formats can omit content.
 - Paths with missing or repeated parents are flagged. The interface pages long histories and clips long previews. The transcript uses the entire selected path, including messages outside the preview.
 
 ### Limits
@@ -117,9 +128,9 @@ Imported messages are shown as text. Markdown export wraps message bodies in lit
 
 ## <a name="chinese-guide"></a>中文说明
 
-[**下载 v1.1.0 单文件版**](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.1.0/chat-export-branch-reader.html) · [版本说明](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.1.0) · [SHA-256 校验文件](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.1.0/SHA256SUMS.txt)
+[打开阅读器](https://damienharry.github.io/chat-export-branch-reader/#zh) · [同时试用两种导出](https://damienharry.github.io/chat-export-branch-reader/#claude-zh) · [命令行单文件](dist/compare.cjs) · [发行版本](https://github.com/DamienHarry/chat-export-branch-reader/releases)
 
-下载后用现代浏览器直接打开，即可使用ZIP 搜索、跨版本对比和遮盖摘录。若选择源码 ZIP，请先解压再打开 `index.html`。
+打开阅读器后点「离线版」即可保存网页。也可下载[完整源码](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip)，解压后打开 `index.html`。
 
 ### 两次导出都有 11 条消息，原来的回复去哪了？
 
@@ -133,9 +144,21 @@ Imported messages are shown as text. Markdown export wraps message bodies in lit
 
 文件较大时，先勾选「追踪旧词」并输入 `18:30`，再依次打开 A、B。只在 A 搜索标题和可见消息，B 按对话标识追踪，因此能找到已经改写为 19:30 的回答。每侧最多扫描 512 MiB 对话数组，最多保留 64 MiB 匹配内容。统计文件只覆盖选中的记录，不含搜索词或原文。用自己的聊天记录试验前，可先阅读[样例生成和核对说明](COMPARISON.md#chinese)。
 
+### 相同标题、相同标识，来自两个不同的应用
+
+[试用混合示例](https://damienharry.github.io/chat-export-branch-reader/#claude-zh)。两条「取版画」故意使用相同的对话标识，第二次导出时交换了顺序。ChatGPT 里红色版画的回复没变。Claude 打开后显示 42 号柜，点「在 B 中打开原消息」，就能在另一条路径上看到 17 号柜。两种来源分别配对。
+
+[![两条取版画记录分开核对，原来的 17 号柜回答仍在 Claude 的另一条路径上](account-zh.png)](https://damienharry.github.io/chat-export-branch-reader/#claude-zh)
+
+[旧样例](examples/account/before-zh.json) · [新样例](examples/account/after-zh.json) · [预期统计](examples/account/counts.json)
+
+Claude 账号导出中，阅读器按 `chat_messages` 的父子关系追踪回答。结构化文本优先于旧版正文，跳过思考块、工具输出和附件正文。没有上级关系时可「按文件顺序阅读」，相邻的回答可能是不同版本，无法据此确认同一分支或跨导出配对。不支持 Claude Code 日志。
+
+在下载的 `compare.cjs` 所在文件夹运行 `node compare.cjs --demo --rows`，可看到两条对话成功配对，只有一条切换了默认路径。需要 Node.js 22 或更高版本。
+
 ### 只打开一次导出
 
-在本机搜索 ChatGPT 导出的对话。即使改写问题或重新生成回答后出现多个分支，也能单独阅读和保存其中一条路径。
+在本机搜索 ChatGPT 或 Claude 导出的对话。即使改写问题或重新生成回答后出现多个分支，也能单独阅读和保存其中一条路径。
 
 1. [打开阅读器](https://damienharry.github.io/chat-export-branch-reader/)，选「试用 ZIP 示例」，或拖入[练习用的 ZIP](examples/branch-reader-example.zip)。保持两个分卷勾选，输入 `Lantern Bay`，选「搜索并打开」。扫描 3 条虚构对话后，只载入命中的 1 条，并定位到第 2 条路径的海岸路线。
 2. 处理自己的记录时，拖入一个导出 ZIP，勾选对话分卷。也可以一次选中多个已解压的 JSON 文件。阅读器只解压勾选的对话文件，跳过附件。每次成功导入会替换上次内容，不会自动去重。
@@ -169,7 +192,13 @@ Imported messages are shown as text. Markdown export wraps message bodies in lit
 
 ## Check two exports from a terminal
 
-Use Node.js 22 or newer. No package installation or network connection is needed. The default report contains counts. Add `--rows` to see the one-based file and conversation positions for each outcome.
+Use Node.js 22 or newer. Run the commands from a source checkout or put the standalone [dist/compare.cjs](dist/compare.cjs) in an empty folder. The root `compare.cjs` needs the source tree. No package installation or network connection is needed.
+
+```sh
+node compare.cjs --demo --rows
+```
+
+The two built-in snapshots have two paired chats. In the JSON, `counts.branch` and `counts.same` are both 1. The demo rejects file arguments. Use `--check` to exit 1 for the changed path, or `--follow` to read a phrase from standard input. To compare files from the checkout or your own archive, try these commands. The default report contains counts. Add `--rows` to see the one-based file and conversation positions for each outcome.
 
 ```sh
 node compare.cjs examples/before.json examples/after.json --rows
@@ -183,16 +212,18 @@ With `--check`, exit 0 means every conversation within the selected scope paired
 
 ## Development
 
-Use Node.js 18 or later and run `node --test test.cjs snapshots.test.cjs` from the project folder. No package installation is needed. The tests compare both language samples against the published counts, exercise split imports and delayed replacements, and cover the actual embedded parser, including a reverse-ordered 12,000-node chain and 100 generated trees. They also check path reconstruction across 250 generated comparisons, streaming boundaries across 300 generated arrays, ZIP member selection, checksums and cancellation. A separate per-character oracle checks masking across 750 generated selections.
+Use Node.js 18 or later and run `node --test test.cjs snapshots.test.cjs account.test.cjs` from the project folder. No package installation is needed. The tests compare both language samples against the published counts, exercise split imports and delayed replacements, and cover the actual embedded parser, including a reverse-ordered 12,000-node chain and 100 generated trees. They also check path reconstruction across 250 generated comparisons, streaming boundaries across 300 generated arrays, ZIP member selection, checksums and cancellation. A separate per-character oracle checks masking across 750 generated selections.
 
 Multi-clue tests compare 900 generated forests against enumeration and exercise 12,000 alternatives sharing a 12,000-message prefix. The engine tracks the latest match for each clue at every prefix. Only the detail view computes a minimum cover over up to 256 clue subsets and checks which subsets no single path can contain.
 
 Edit the files under [src](src/). The CLI and browser share the same parser, ZIP reader and comparison code. The standalone page pins its three script blocks in its Content Security Policy. Review the change, then run `node build.cjs --write` to generate `index.html` and refresh the hashes. Commit both source and generated output. Run `node build.cjs --check`, `node pin.cjs --check` and the tests before submitting. These hashes constrain inline execution in the page. They cannot establish that the downloaded file itself is trustworthy.
 
-For an optional UI check, install Python Playwright with a browser, then run `python3 browser_test.py` and `python3 -B browser_snapshots.py`. Set `TEST_ENGINE` to `chromium`, `firefox` or `webkit`. The check uses fictional conversations and blocks external requests.
+Run `node build-cli.cjs --out built.cjs` to generate the standalone CLI at a new location. Verify an existing copy with `node build-cli.cjs --check dist/compare.cjs` from its matching source revision. This compares every byte without executing the target. To update the tracked copy, inspect the new build and replace `dist/compare.cjs` with it. Run `python3 -B examples/check_account.py` for an independent check of two shuffled ZIPs with deliberately colliding IDs.
+
+For an optional UI check, install Python Playwright with a browser, then run `python3 -B browser_test.py`, `python3 -B browser_snapshots.py` and `python3 -B browser_account.py`. Set `TEST_ENGINE` to `chromium`, `firefox` or `webkit`. The check uses fictional conversations and blocks external requests.
 
 When reporting a bug, describe the browser, expected path and actual result. Use **invented text and IDs** in a minimal example. Add a regression test for changes to matching or export.
 
-[MIT license](LICENSE) · Independent project, unaffiliated with OpenAI.
+[MIT license](LICENSE) · Independent project, unaffiliated with OpenAI or Anthropic.
 
 [Automated tests](https://github.com/DamienHarry/chat-export-branch-reader/actions/workflows/verify.yml) · [Browse more tools by task](https://damienharry.github.io/DamienHarry/tools.html)

@@ -6,12 +6,32 @@ A chat export can open on a different branch even when every answer is still pre
 
 ## What can be compared
 
-Use two exports from the same account. A and B are the order you supply. File order, titles, message text and timestamps never decide whether two chats are the same.
+Use two exports from the same account for each app. A and B are the order you supply. File order, titles, message text and timestamps never decide whether two chats are the same.
 
-1. **Identify conversations.** The reader accepts a nonempty string in `id` or `conversation_id`, up to 512 UTF-16 code units, with no surrounding whitespace, control characters or unpaired surrogates. If both fields are present and non-null they must agree. It counts occurrences across every part. A rejected or unrelated record can still make an ID ambiguous.
+1. **Identify conversations.** For ChatGPT the reader accepts a nonempty string in `id` or `conversation_id`, up to 512 UTF-16 code units, with no surrounding whitespace, control characters or unpaired surrogates. If both fields are present and non-null they must agree. It counts occurrences across every part. A rejected or unrelated record can still make an ID ambiguous.
 2. **Validate the graph.** Walk the parent links. Broken links, loops, missing visible endpoints and unreadable entries require review. A hidden endpoint can lead to its nearest visible ancestor. The ordinary single-export reader can fall back to another path. Comparisons require a known default.
-3. **Follow visible turns.** Within a paired chat, the key is the property name in `mapping`. The visible projection compares role, text after line-ending normalization, number of omitted parts and nearest visible parent. Consecutive string parts are joined with line feeds. Titles are trimmed and limited to the first 500 UTF-16 code units. Changes beyond that boundary are outside the report.
+3. **Follow visible turns.** Use the property name in `mapping` for ChatGPT and the UUID of a linked message for Claude. The visible projection compares role, text after line-ending normalization, number of omitted parts and nearest visible parent. Consecutive string parts are joined with line feeds. Titles are trimmed and limited to the first 500 UTF-16 code units. Changes beyond that boundary are outside the report.
 4. **Check another path.** A stable visible key may leave the current path without disappearing. The reader opens a reachable endpoint containing that key. If the same key is missing or edited, an exact role-and-text match at a different key is a separate lead. Omitted parts disqualify that hint. More than one candidate can exist.
+
+### ChatGPT and Claude in one library
+
+[Try the two-app example](https://damienharry.github.io/chat-export-branch-reader/#claude). Both snapshots contain the same two conversation IDs when read as plain strings. One is a Claude account record and the other is a ChatGPT conversation. The reader keys each ID by its export format. Even an exact ID match across those formats is insufficient. Use the same account within each app. The reader cannot verify which account created an export.
+
+| Field | ChatGPT | Claude account |
+| --- | --- | --- |
+| Conversation | `id` or `conversation_id` | `uuid` |
+| Title | `title` | `name` |
+| Turn key | Property in `mapping` | `chat_messages[].uuid` |
+| Parent | `parent` | `parent_message_uuid` |
+| Selected endpoint | `current_node` | `current_leaf_message_uuid` |
+
+A Claude record can supply a nonempty array of structured `content` blocks. Only explicit `text` blocks from `human` and `assistant` messages are displayed. A missing, null or empty block list falls back to plain `text`. A populated list never falls back, even if it contains only tool results. References in `attachments` and `files` and skipped blocks count as omitted parts. That count describes entries, so the same file might count twice. Messages without supported roles or marked hidden do not provide text. As with any export, plain text can itself contain private details.
+
+Parent IDs can point to messages later in the array. A null parent or a root marker (all zeroes, or `00000000-0000-4000-8000-000000000000`) starts a path. Linked turns need distinct, valid UUID strings. An omitted parent field in an otherwise linked graph needs review. A list with no links can be read and searched in file order. The reader does not treat list order as evidence of a shared branch. A lone message with explicit root and selected UUID can be compared.
+
+For a list with valid conversation ID but no links, the report gives `kind: "check"` and `issue: "order"`. Use **Read in file order** to see that record, then return to the comparison. Unknown current endpoints are also excluded from paired counts.
+
+Run `node dist/compare.cjs --demo --rows`. Compare the output with [the expected report](examples/account/counts.json). To replay the independent test, use `python3 -B examples/check_account.py --pairs 2000`. This creates two temporary ZIPs and verifies 4,000 pairs against paths walked in Python. The IDs and texts are synthetic.
 
 ### Boundaries
 
@@ -79,6 +99,10 @@ echo 18:30 | node compare.cjs trial/A.zip trial/B.zip --follow --rows
 The default is 80 MiB of uncompressed conversation JSON per side. Each archive has 640 records. The only match moves from part 2, row 4 to part 2, row 623. It changes to 19:30. A full comparison at this size will ask you to narrow the scan. Try `--mib 4` for a small example or `--mib 512` to exercise the scan boundary. The latter generates 4,090 records per side and moves the later match to row 4,073. The compressed file size is much smaller.
 
 ## <a name="chinese"></a>中文复现
+
+[试用两种来源](https://damienharry.github.io/chat-export-branch-reader/#claude-zh)。对话标识相同，来源不同，仍然各自配对。同一来源请使用同一账号的前后两份导出。Claude 账号记录以 `uuid` 标识对话，以每条消息的 `uuid` 和 `parent_message_uuid` 连接分支，`current_leaf_message_uuid` 指定默认终点。读取结构化内容时只显示明确的文本块。没有上级关系的列表只能按文件顺序浏览，报告中的 `order` 提醒需要人工核对。
+
+运行 `node dist/compare.cjs --demo --rows`，与[示例报告](examples/account/counts.json)对照。`python3 -B examples/check_account.py --pairs 2000` 会生成两份合成 ZIP，以独立实现验证 4,000 对对话。
 
 先用[旧样例](examples/before-zh.json)和[新样例](examples/after-zh.json)试一次完整对比。每份 4 条对话、11 条可见消息，其中 3 条对话能配对。配对范围内每侧有 9 条可见消息，7 条标识与内容一致，1 条被改写，另 1 条在新标识下出现相同文字。两份同名备忘单独列出。
 
