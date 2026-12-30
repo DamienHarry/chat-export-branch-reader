@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Search a ChatGPT export locally. Check whether clues appeared on the same branch, compare alternative answers, and save a masked excerpt offline.">
+<meta name="description" content="Compare two ChatGPT exports locally. Recover an old answer on another branch, find clues along one path and save a masked excerpt offline.">
 <title>Branch Reader · Offline chat export viewer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect fill='%235e438e' width='48' height='48' rx='13'/%3E%3Cpath fill='none' stroke='white' stroke-width='3' d='M14 11v26m0-7C14 17 34 27 34 12'/%3E%3Cg fill='%23f0ce73'%3E%3Ccircle cx='14' cy='11' r='5'/%3E%3Ccircle cx='34' cy='11' r='5'/%3E%3Ccircle cx='14' cy='37' r='5'/%3E%3C/g%3E%3C/svg%3E">
 <style>
@@ -44,6 +44,7 @@ aside{background:#fdfcfe;min-width:0;border-right:1px solid var(--line)}
 #title{font-size:22px;letter-spacing:-.4px;font-weight:650;overflow-wrap:anywhere}.detail .bar{align-items:flex-start}
 #about{margin:4px 0 0}.right{display:flex;flex-direction:column;align-items:end;gap:7px}
 #paths{background:#f9f7fd;padding:14px 22px;border-bottom:1px solid var(--line)}#paths h3{font-size:14px}
+#path,#reference{contain:paint;overflow:hidden;text-overflow:ellipsis}
 #path{max-width:100%;flex:1;min-width:80px}#pathTag{font-size:12px;color:#563b84;font-weight:600}
 #more{margin-top:10px}.strip{display:flex;align-items:center;gap:3px;max-width:100%;overflow:hidden;flex:1;min-width:100px}
 .tick{height:8px;border-radius:3px;background:#a994c8;flex:auto;max-width:52px;min-width:2px}.tick.user{background:#f2b853}.tick.shared{background:#cdc6d4}
@@ -225,7 +226,7 @@ textarea:focus-visible{outline-offset:3px}#clipTerms{border-radius:9px;min-width
   #clueTrail{padding:9px 12px}
 }
 @media(forced-colors:active){.clueCells span.hasClue{outline:2px solid CanvasText;outline-offset:-3px}}
-</style>
+@@changes.css@@</style>
 </head>
 <body>
 <header>
@@ -234,14 +235,15 @@ textarea:focus-visible{outline-offset:3px}#clipTerms{border-radius:9px;min-width
     <div class="group"><span class="meta" data-t="privacy"></span><button class="plain" id="lang"></button><button id="offline" data-t="offline"></button></div>
   </nav>
 </header>
-<main class="wrap">
-  <section class="bar head">
-    <div><h1 data-t="hero"></h1><p><span data-t="intro"></span> <button class="plain tryZip" id="tryZip" data-t="tryZip"></button></p></div>
+<main id="readerRoot" class="wrap">
+  <section class="bar head" id="readerHeader">
+    <div><h1 data-t="hero"></h1><p><span data-t="intro"></span> <button class="plain tryZip" id="tryZip" data-t="tryZip"></button> <button class="plain tryZip" id="versions" data-t="versions" aria-controls="changes"></button></p></div>
     <div class="group"><button class="plain" id="example" data-t="example"></button><button id="clear" data-t="clear"></button>
       <input type="file" multiple accept=".zip,.json,application/zip,application/json" id="files" hidden>
       <button class="primary" id="load" data-t="load"></button>
     </div>
   </section>
+  <div id="snapshotTrail" class="bar" hidden><button id="returnVersions" data-t="returnVersions"></button><p id="trailFrom"></p></div>
   <div id="status" role="alert" hidden></div>
   <p id="selectionNote" role="status" hidden></p>
   <div class="frame">
@@ -301,11 +303,11 @@ textarea:focus-visible{outline-offset:3px}#clipTerms{border-radius:9px;min-width
     </section>
   </div>
 </main>
-<footer class="wrap bar">
+<footer id="readerFoot" class="wrap bar">
   <details><summary data-t="help"></summary><p data-t="scope"></p><p data-t="limits"></p><p data-t="safety"></p></details>
   <a href="https://github.com/DamienHarry/chat-export-branch-reader" target="_blank" rel="noopener noreferrer" data-t="repo"></a>
 </footer>
-<dialog id="clueDesk" aria-labelledby="clueHeading" aria-describedby="clueScope">
+@@changes.html@@<dialog id="clueDesk" aria-labelledby="clueHeading" aria-describedby="clueScope">
   <div class="bar clueTop">
     <div><h2 id="clueHeading" data-t="clueHeading"></h2><p id="clueScope" class="meta"></p></div>
     <button id="closeClue" data-t="clipClose"></button>

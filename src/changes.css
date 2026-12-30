@@ -1,0 +1,870 @@
+/* Two exports. Keep the same controls, ink and paper as the reader. */
+#changes,
+#snapshotTrail {
+  --sea: #116251;
+  --mint: #e6f5ee;
+  --violet: #60418f;
+  --lilac: #f0ebfa;
+  overflow-wrap: anywhere;
+}
+#changes {
+  padding-bottom: 26px;
+}
+#changes button,
+#changes input,
+#changes select {
+  max-width: 100%;
+}
+#changes button:not(.pairItem),
+#snapshotTrail button {
+  line-height: 1.35;
+}
+#changes :is(button, select):not(:disabled):hover {
+  border-color: #8466a9;
+}
+#changesHeading:focus,
+#snapDetail:focus {
+  outline: none;
+}
+#changesHeading:focus-visible,
+#snapDetail:focus-visible {
+  outline: 2px solid var(--violet);
+  outline-offset: 2px;
+}
+.snapHead {
+  padding-block: 21px 17px;
+}
+.snapHead h1 {
+  font-size: clamp(22px, 2.15vw, 30px);
+  font-weight: 690;
+  letter-spacing: -0.75px;
+  line-height: 1.3;
+}
+.snapHead .meta {
+  margin-top: 5px;
+  font-size: 14px;
+  max-width: 720px;
+}
+.snapHead .group {
+  gap: 6px;
+}
+#sampleExports {
+  color: #fff;
+  background: #60418f;
+  border-color: #60418f;
+}
+#sampleExports:hover {
+  background: #49316f;
+}
+#versions {
+  color: var(--sea, #116251);
+  font-weight: 680;
+}
+#snapshotTrail {
+  border-radius: 11px;
+  padding: 10px 13px;
+  margin: 0 0 14px;
+  color: var(--sea);
+  background: var(--mint);
+  border: 1px solid #c4dfd4;
+  font-size: 14px;
+}
+#returnVersions {
+  border-color: #b3ccbf;
+  color: var(--sea);
+}
+.dropGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.snapSource {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  text-align: left;
+  align-items: center;
+  padding: 13px 16px;
+  gap: 14px;
+  border: 1px dashed #a395bb;
+  border-radius: 14px;
+  background: white;
+  height: 100%;
+  font-weight: 520;
+}
+.token {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font: 700 14px var(--mono);
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--violet);
+  background: var(--lilac);
+}
+.snapSource .token {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  font-size: 20px;
+}
+#sourceB .token,
+.isB .token {
+  background: var(--mint);
+  color: var(--sea);
+}
+.snapSource .fileInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.38;
+}
+.snapSource strong {
+  font-size: 15px;
+}
+.fileInfo small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.snapSource .pickAction {
+  font-size: 13px;
+  color: var(--violet);
+  font-weight: 620;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #e0d7ea;
+}
+.snapSource.hasFile {
+  border: 1px solid #ddd6e4;
+}
+.hot .snapSource {
+  border: 1px dashed var(--violet);
+  background: var(--lav);
+}
+.hot .snapSource:hover {
+  background: #e6def3;
+}
+.snapSource.hasError {
+  border-color: #b85944;
+}
+#reverseExports {
+  color: #54446b;
+  font: 600 22px/1 var(--mono);
+  padding: 6px;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  border-color: #dcd5e2;
+}
+#snapStatus,
+#snapNotice:not(:empty) {
+  padding: 9px 13px;
+  background: #fff1ce;
+  color: #79430e;
+  margin-block: 10px 0;
+  border-radius: 9px;
+  font-size: 14px;
+}
+#snapNotice:not(:empty) {
+  color: #44365f;
+  background: var(--lilac);
+}
+#snapWaiting {
+  text-align: center;
+  min-height: 225px;
+  padding: 58px 20px;
+  margin: 20px 0;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+#snapWaiting h2 {
+  font-size: 20px;
+}
+#snapWaiting p {
+  margin: 10px auto;
+  max-width: 540px;
+  color: var(--muted);
+}
+.snapMetrics {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+}
+#changes .metric {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #4b4358;
+  padding: 5px 12px;
+  background: transparent;
+  min-height: 38px;
+  font-size: 13px;
+  font-weight: 550;
+  border: 1px solid transparent;
+}
+#changes .metric:disabled {
+  opacity: 1;
+  color: var(--muted);
+}
+#changes .metric strong {
+  font: 650 19px/1.2 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--violet);
+}
+#changes .metric[data-mode="off"] strong,
+#changes .metric[data-mode="copies"] strong {
+  color: var(--sea);
+}
+#changes .metric[data-mode="edits"] strong {
+  color: #915219;
+}
+#changes .metric[aria-pressed="true"],
+#changes .metric:hover:not(:disabled) {
+  background: white;
+  border-color: #c9bada;
+}
+#changes .exportSummary {
+  font-weight: 570;
+  color: var(--violet);
+  background: transparent;
+  border-color: #d6cedd;
+  font-size: 13px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+#changes .exportSummary:hover {
+  background: white;
+}
+.snapFrame {
+  display: grid;
+  grid-template-columns: clamp(272px, 23%, 310px) minmax(0, 1fr);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 3px 12px #30204003;
+}
+.snapSidebar {
+  background: #fdfcfe;
+  border-right: 1px solid var(--line);
+  border-radius: 16px 0 0 16px;
+  min-width: 0;
+}
+.snapTools {
+  padding: 16px;
+}
+.snapTools h2 {
+  font-size: 17px;
+  font-weight: 650;
+}
+.snapTools :is(input, select) {
+  width: 100%;
+  margin-top: 10px;
+}
+#pairList {
+  max-height: 475px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid #eae6ed;
+}
+.pairItem {
+  text-align: left;
+  display: block;
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #ebe7ee;
+  border-left: 4px solid transparent;
+  border-radius: 0;
+  padding: 13px 15px 13px 13px;
+  overflow: hidden;
+  line-height: 1.36;
+}
+.pairItem:last-child {
+  border-bottom: 0;
+}
+.pairItem[aria-current] {
+  background: var(--lilac);
+  border-left-color: var(--violet);
+}
+.pairItem strong {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 640;
+}
+.pairItem:focus-visible {
+  outline-offset: -3px;
+}
+.snapPairMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 480;
+  margin-top: 5px;
+}
+.snapPairMeta small {
+  font: 12px/1.4 var(--mono);
+  white-space: nowrap;
+}
+.pairItem[aria-current] .snapPairMeta {
+  color: #583c83;
+}
+.snapDetail {
+  padding: 20px 24px 22px;
+  min-width: 0;
+  border-radius: 0 16px 16px 0;
+}
+.snapTop {
+  gap: 8px;
+}
+.snapTop h2 {
+  font-size: 22px;
+  letter-spacing: -0.4px;
+  font-weight: 655;
+  line-height: 1.34;
+  unicode-bidi: plaintext;
+}
+.snapBadge {
+  display: inline-flex;
+  border-radius: 7px;
+  color: #51337a;
+  background: var(--lilac);
+  padding: 5px 11px;
+  font-size: 13px;
+  font-weight: 610;
+}
+#pairMeta {
+  font: 13px/1.5 var(--mono);
+  margin-top: 4px;
+  white-space: pre-wrap;
+}
+#turnDesk .oldName,
+#turnDesk .oneSide {
+  font-size: 14px;
+  color: #5c5169;
+  margin-top: 8px;
+  unicode-bidi: plaintext;
+}
+.snapRoute {
+  display: flex;
+  align-items: center;
+  gap: 7px 16px;
+  flex-wrap: wrap;
+  margin: 14px 0 2px;
+  border-block: 1px solid #ebe8ef;
+  padding: 12px 0;
+  font-size: 13px;
+  color: #51495f;
+}
+.snapRoute > .meta {
+  margin-left: auto;
+}
+.miniPaths {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: min(100%, 220px);
+}
+.miniLine {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--violet);
+  font: 12px/1.2 var(--mono);
+}
+.miniLine.isB {
+  color: var(--sea);
+}
+.miniLine b:first-child {
+  margin-right: 4px;
+}
+.miniLine b:last-child {
+  color: var(--muted);
+  margin-left: 5px;
+}
+.miniLine i {
+  flex: 1;
+  height: 7px;
+  background: #f2f0f4;
+  border-radius: 2px;
+}
+.miniLine i.together {
+  background: #d6cfe2;
+}
+.miniLine i.rewrite {
+  background: #e2ac53;
+}
+.miniLine i.alternative {
+  background: var(--violet);
+}
+.miniLine.isB i.alternative {
+  background: var(--sea);
+}
+#turnNav {
+  padding: 12px 0;
+  gap: 7px;
+}
+#turnNav button {
+  min-height: 33px;
+  font-size: 17px;
+  width: 38px;
+  padding: 4px;
+  line-height: 1;
+}
+#whichTurn {
+  font: 13px/1.4 var(--mono);
+  color: #524463;
+}
+#turnNav select {
+  min-height: 35px;
+  padding: 6px 26px 6px 9px;
+  font-size: 13px;
+}
+.turnCards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.turnCards.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.snapCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 15px 17px;
+  background: #faf9fc;
+  border: 1px solid #e8e2ef;
+  border-radius: 13px;
+  min-width: 0;
+}
+.snapCard.isB {
+  background: #f8fcfa;
+  border-color: #dbece4;
+}
+.turnHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #593985;
+  font-size: 13px;
+  font-weight: 610;
+}
+.isB .turnHead {
+  color: var(--sea);
+}
+.snapQuote {
+  font-size: clamp(15px, 1.27vw, 18px);
+  line-height: 1.6;
+  margin: 12px 0;
+  color: #282133;
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+  max-width: 100%;
+}
+.snapQuote mark {
+  background: #ffe09a;
+  color: #452b0f;
+}
+.snapCard .meta {
+  margin: 8px 0;
+}
+.snapCard .readTurn {
+  padding: 4px 0;
+  min-height: 30px;
+  border: 0;
+  background: transparent;
+  color: #5e4287;
+  font-size: 13px;
+  margin-top: auto;
+}
+.snapCard.isB .readTurn {
+  color: var(--sea);
+}
+.snapCard .readTurn:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  background: transparent;
+}
+.turnInfo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px 18px;
+  border: 1px solid #e8e1ee;
+  background: #faf8fd;
+  border-radius: 13px;
+  margin-top: 14px;
+  color: #53377d;
+}
+.turnInfo > div {
+  flex: 1 1 230px;
+  min-width: 0;
+}
+.turnInfo h3 {
+  font-size: 17px;
+  font-weight: 655;
+  letter-spacing: -0.2px;
+}
+.turnInfo p {
+  font-size: 14px;
+  margin-top: 3px;
+}
+.turnInfo.found {
+  color: #144d41;
+  background: #e6f5ee;
+  border-color: #c4e7d7;
+}
+.turnInfo.pending {
+  background: #fffaec;
+  border-color: #efe0b9;
+  color: #734313;
+}
+.turnInfo.found .primary {
+  background: #126251;
+  border-color: #126251;
+  padding: 11px 16px;
+}
+.turnInfo.found .primary:hover:not(:disabled) {
+  background: #0d473b;
+}
+#turnBody > .meta {
+  margin-top: 12px;
+}
+.snapFoot {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px 18px;
+  margin-top: 16px;
+}
+#snapRules {
+  font-size: 13px;
+  max-width: 800px;
+  color: var(--muted);
+}
+#snapRules summary {
+  font-weight: 580;
+  color: #513679;
+}
+#snapRules p {
+  margin-top: 8px;
+}
+@media (max-width: 1050px) {
+  .snapDetail {
+    padding: 16px 18px;
+  }
+  .snapCard {
+    padding: 13px;
+  }
+  .snapTop h2 {
+    font-size: 20px;
+  }
+  .snapTools {
+    padding: 14px;
+  }
+  .snapFrame {
+    grid-template-columns: 250px minmax(0, 1fr);
+  }
+  .snapRoute > .meta {
+    margin-left: 0;
+  }
+  .snapMetrics {
+    gap: 5px;
+  }
+  #changes .metric {
+    padding-inline: 7px;
+  }
+  .snapSource {
+    padding: 12px;
+    gap: 10px;
+  }
+  .dropGrid {
+    gap: 8px;
+  }
+  .snapHead .meta {
+    font-size: 13px;
+    max-width: 450px;
+  }
+}
+@media (max-width: 780px) {
+  .snapHead {
+    padding: 13px 0;
+  }
+  .snapHead .meta {
+    max-width: unset;
+  }
+  .snapFrame {
+    display: block;
+  }
+  .snapSidebar {
+    border-radius: 16px 16px 0 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .snapTools {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 170px);
+    padding: 12px;
+  }
+  .snapTools .bar {
+    grid-column: 1/-1;
+  }
+  .snapTools :is(input, select) {
+    margin: 0;
+  }
+  #pairList {
+    display: flex;
+    overflow: auto;
+    max-height: 124px;
+  }
+  .pairItem {
+    flex: 0 0 216px;
+    border-bottom: 0;
+    border-right: 1px solid #eee8f2;
+    padding: 11px;
+  }
+  .snapDetail {
+    border-radius: 0 0 16px 16px;
+  }
+  .snapSource {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .snapSource .pickAction {
+    display: none;
+  }
+  .snapSource .token {
+    width: 32px;
+    height: 32px;
+    font-size: 17px;
+  }
+  #reverseExports {
+    width: 36px;
+    height: 36px;
+    font-size: 19px;
+    min-height: 36px;
+  }
+  .dropGrid {
+    grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr);
+  }
+  .snapMetrics {
+    padding: 9px 0;
+  }
+  #changes .metric {
+    font-size: 12px;
+    gap: 5px;
+    padding-inline: 6px;
+    min-height: 32px;
+  }
+  #changes .metric strong {
+    font-size: 16px;
+  }
+  #changes .exportSummary {
+    font-size: 12px;
+    min-height: 32px;
+  }
+}
+@media (max-width: 545px) {
+  .snapSource {
+    padding: 10px;
+    column-gap: 6px;
+    row-gap: 3px;
+    border-radius: 11px;
+  }
+  .snapSource .fileInfo {
+    display: contents;
+  }
+  .fileInfo small {
+    grid-column: 1/-1;
+    font-size: 12px;
+  }
+  .fileInfo strong {
+    font-size: 13px;
+  }
+  .snapSource .token {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  .dropGrid {
+    gap: 5px;
+  }
+  .snapHead .group {
+    justify-content: space-between;
+    gap: 5px;
+  }
+  .snapHead h1 {
+    font-size: 22px;
+  }
+  .snapHead .meta {
+    line-height: 1.45;
+  }
+  .snapHead button {
+    padding-inline: 7px;
+    min-height: 32px;
+    font-size: 12px;
+  }
+  .snapMetrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+  }
+  #changes .metric {
+    font-size: 12px;
+    justify-content: flex-start;
+    padding: 3px 5px;
+    min-height: 30px;
+  }
+  #changes .exportSummary {
+    padding: 4px 6px;
+    white-space: normal;
+    width: 100%;
+  }
+  .snapTools {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    padding: 10px 12px;
+    gap: 6px 8px;
+  }
+  .snapTools .bar {
+    line-height: 1.25;
+  }
+  .snapTools h2 {
+    font-size: 15px;
+  }
+  .snapTools select {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .snapTools input {
+    font-size: 16px;
+    padding: 5px 7px;
+    min-height: 35px;
+  }
+  .snapTools input::placeholder {
+    font-size: 13px;
+  }
+  .pairItem {
+    flex-basis: 177px;
+    padding: 9px;
+  }
+  .snapPairMeta small {
+    display: none;
+  }
+  .snapDetail {
+    padding: 13px;
+  }
+  .snapTop h2 {
+    font-size: 18px;
+  }
+  .snapBadge {
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+  #pairMeta {
+    font-size: 12px;
+  }
+  .turnCards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+  .snapCard {
+    padding: 11px 13px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px;
+  }
+  .snapCard .snapQuote,
+  .snapCard .meta {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  .snapCard .readTurn {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 28px;
+    font-size: 12px;
+  }
+  .turnHead {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .turnHead .token {
+    width: 24px;
+    height: 24px;
+    font-size: 13px;
+  }
+  .turnInfo {
+    padding: 12px 13px;
+    margin-top: 10px;
+  }
+  .turnInfo h3 {
+    font-size: 16px;
+  }
+  .turnInfo p {
+    font-size: 13px;
+  }
+  .turnInfo button {
+    width: 100%;
+  }
+  .snapRoute {
+    margin-top: 9px;
+    padding: 9px 0;
+    font-size: 12px;
+    gap: 6px 11px;
+  }
+  .snapRoute > .meta {
+    display: none;
+  }
+  .miniPaths {
+    width: min(48%, 180px);
+  }
+  #turnNav {
+    padding: 8px 0;
+  }
+  #turnNav select {
+    padding-right: 7px;
+    min-height: 34px;
+  }
+  #turnNav .group {
+    gap: 5px;
+  }
+  #turnNav button {
+    width: 33px;
+  }
+  #turnNav .group,
+  #turnNav select {
+    max-width: 100%;
+  }
+}
+@media (forced-colors: active) {
+  .miniLine i {
+    outline: 1px solid CanvasText;
+  }
+  .pairItem[aria-current],
+  #changes .metric[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}
+#readerRoot:has(#snapshotTrail:not([hidden])) #readerHeader > div:first-child {
+  display: none;
+}
+#readerRoot:has(#snapshotTrail:not([hidden])) #readerHeader {
+  padding: 10px 0;
+  justify-content: flex-end;
+}

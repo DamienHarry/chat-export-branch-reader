@@ -1,8 +1,12 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const pageSource="<!doctype html>\n"+document.documentElement.outerHTML;
-let zh=["#clues-zh","#three-zh","#zh"].includes(location.hash)||/^zh/i.test(navigator.language);
+const snapshotLink=/^#(rewind|rewritten|echo)(-zh)?$/.exec(location.hash);
+let zh=snapshotLink ? !!snapshotLink[2] : ["#clues-zh","#three-zh","#zh"].includes(location.hash)||/^zh/i.test(navigator.language);
 const labels={
+ versions:["Compare two exports","对比两次导出"],
+ returnVersions:["← Return to comparison","← 返回导出对比"],
+ snapshotLimit:["Choose at most 64 MiB of conversation JSON per export.","每次导出的对话 JSON 合计不能超过 64 MiB。"],
  clues:["Find with several clues","多线索查找"],
  clueHeading:["Were those words on the same path?","这些线索在同一条路径上吗？"],
  clueLabel:["2–8 clues, one per line","每行一条线索，共 2 至 8 条"],
@@ -84,9 +88,9 @@ archiveTitle:["Choose conversation files","选择对话文件"],
  scope:["Select one exported ZIP, or choose the conversation JSON files together. The ZIP reader looks for conversations.json and numbered parts. Attachments are not extracted. A successful load replaces the previous view. Duplicate records remain separate.","单独选择一份导出 ZIP，也可同时选择解压后的对话 JSON。工具查找 conversations.json 和编号分卷，不解压附件。每次成功导入替换上次内容，重复记录分开保留。"],
  limits:["Load up to 64 parts and 64 MiB of JSON. A phrase can filter up to 512 MiB of conversation arrays. Keep up to 20,000 conversations, 160,000 nodes and 35 million visible text code units. Some formats are unsupported. Independent of OpenAI.","每次最多载入 64 个分卷、64 MiB 对话 JSON。指定关键词后，可筛选最多 512 MiB 的对话数组。载入结果限 2 万个对话、16 万个节点和 3,500 万个可见文本字符单元。部分格式不受支持。本项目独立于 OpenAI。"],
  safety:["The app makes no data requests. Imported content stays in memory and is shown as text. The offline copy includes only the app and sample data. For sensitive archives, open the downloaded HTML in a trusted offline browser. Markdown export uses literal fenced blocks. No automatic redaction.","应用不请求外部数据。导入内容保留在内存中，按纯文本显示。离线版只含应用与示例。敏感记录建议用可信浏览器离线打开。Markdown 正文存为字面文本块，不自动脱敏。"],
- repo:["Code & feedback ↗","源码与反馈 ↗"], untitled:["Untitled conversation","未命名对话"],empty:["Open a ZIP or choose conversation JSON files.","打开 ZIP 或选择对话 JSON 文件。"],
+ repo:["Code & feedback →","源码与反馈 →"], untitled:["Untitled conversation","未命名对话"],empty:["Open a ZIP or choose conversation JSON files.","打开 ZIP 或选择对话 JSON 文件。"],
  none:["No matching conversations.","没有匹配的对话。"],user:["You","用户"],assistant:["Assistant","助手"],current:["Current","当前"],other:["Alternate","备选"],unmarked:["Path","路径"],
- hit:["Search hit","搜索命中"], more:["Show full message","展开全文"],less:["Collapse","收起"],
+ located:["From comparison","来自导出对比"],hit:["Search hit","搜索命中"], more:["Show full message","展开全文"],less:["Collapse","收起"],
  invalid:["Invalid conversation JSON.","对话 JSON 格式无效。"],shape:["Expected conversation JSON with a mapping.","请选择包含 mapping 的对话 JSON 文件。"],noData:["No readable chat messages found.","未找到可读对话。"],encoding:["Unable to read as UTF-8.","无法以 UTF-8 读取。"],
  big:["Import limits exceeded. Choose fewer files or smaller parts.","超过导入限制，请减少文件数量或使用更小的分卷。"],reading:["Reading on your device…","正在本机读取…"],
  fallback:["Current branch unavailable. Check the selected path.","缺少当前分支信息，请确认所选路径。"],broken:["Incomplete or cyclic parent links. Review the available messages.","上级节点缺失或循环，请核对现有消息。"],
@@ -116,6 +120,7 @@ function translate(){
   $("query").placeholder=t("query");
 }
 function reset(records,example=false,rejected=0,info=null,phrase="") {
+  SnapUI.onReset();
   if($("clueDesk").open)forgetClues();
   $("clues").disabled=!records.length;
   clearTimeout(debounce);serial++;all=records;skipped=rejected;demo=example;
@@ -262,7 +267,7 @@ $("importChecked").onclick=async()=>{
 
 async function loadFiles(input,sampleZip=null) {
   const files=Array.from(input);
-  if(!files.length || $("archive").open || $("clip").open || $("clueDesk").open)return;
+  if(!files.length || !$("changes").hidden || $("archive").open || $("clip").open || $("clueDesk").open)return;
   const run=++serial;
   const zipped=files.some(f=>/\.zip$/i.test(f.name) || f.type==="application/zip");
   status(t("reading"));
@@ -532,7 +537,7 @@ function drawBookList(){
     const howmany=zh?rec.tips.length+" 条路径":rec.tips.length+(rec.tips.length===1?" path":" paths");
     const place=demo?t("artificial"):(zh?"文件 ":"File ")+rec.source+" · #"+rec.number;
     button.append(el("small",null,[howmany,rec.dateText||place].join("  ·  ")));
-    if(results[i].hit!==null)button.append(el("small","where",t("hit")));
+    if(results[i].hit!==null)button.append(el("small","where",t(results[i].fromComparison?"located":"hit")));
     button.onclick=()=>showBook(i);frag.append(button);
   }
   $("history").replaceChildren(frag);
@@ -835,9 +840,9 @@ for(const [id,step] of [["refPrev",-1],["refNext",1]]){
 $("swap").onclick=()=>{[branch,reference]=[reference,branch];drawPath();};
 $("earlier").onclick=()=>{splitStart-=perSide;drawSplitPage();};
 $("later").onclick=()=>{splitStart+=perSide;drawSplitPage();};
-$("lang").onclick=()=>{zh=!zh;translate();selectionNote();drawBookList();showBook(chat,true);};
+$("lang").onclick=()=>{zh=!zh;translate();selectionNote();drawBookList();showBook(chat,true);SnapUI.translate();};
 $("example").onclick=sample;
-$("clear").onclick=()=>reset([]);
+$("clear").onclick=()=>{SnapUI.clear();reset([]);};
 $("load").onclick=()=>$("files").click();
 $("files").onchange=()=>{loadFiles($("files").files);$("files").value="";};
 function changePath(next){
@@ -865,10 +870,18 @@ document.addEventListener("dragover",e=>{
 document.addEventListener("dragleave",e=>{if(!e.relatedTarget)document.body.classList.remove("hot");});
 document.addEventListener("drop",e=>{
   document.body.classList.remove("hot");
-  if(e.dataTransfer.files.length){e.preventDefault();loadFiles(e.dataTransfer.files);}
+  if(e.dataTransfer.files.length){
+    e.preventDefault();
+    if(!$("changes").hidden)SnapUI.drop(e);
+    else loadFiles(e.dataTransfer.files);
+  }
 });
+/* CHANGE VIEW */
 translate();
-if(["#three","#three-zh"].includes(location.hash)){
+if(snapshotLink){
+  sample();
+  SnapUI.open(snapshotLink[1]);
+}else if(["#three","#three-zh"].includes(location.hash)){
   reset(parsePart(JSON.stringify(triangleExample())).records,true);
   openClues("Lighthouse\nBookshop\nWindmill");
 }else{

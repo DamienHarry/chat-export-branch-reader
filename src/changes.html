@@ -1,0 +1,82 @@
+<main id="changes" class="wrap" hidden>
+  <div class="bar snapHead">
+    <div>
+      <h1 id="changesHeading" tabindex="-1" data-s="heading"></h1>
+      <p class="meta" data-s="explain"></p>
+    </div>
+    <div class="group">
+      <button class="plain" id="backToReader" data-s="back"></button>
+      <button id="sampleExports" data-s="try"></button>
+      <span class="tag" id="demoExports" data-t="sample" hidden></span>
+      <button id="forgetExports" data-s="forget"></button>
+    </div>
+  </div>
+  <div class="dropGrid">
+    <input type="file" id="snapFileA" accept=".json,.zip,application/json,application/zip" multiple hidden>
+    <button class="snapSource" id="sourceA" data-pick="A" aria-describedby="importHelp">
+      <span class="token">A</span>
+      <span class="fileInfo"><strong data-s="earlier"></strong><small id="stateA"></small></span>
+      <span class="pickAction" id="actionA"></span>
+    </button>
+    <button id="reverseExports">⇄</button>
+    <input type="file" id="snapFileB" accept=".json,.zip,application/json,application/zip" multiple hidden>
+    <button class="snapSource" id="sourceB" data-pick="B" aria-describedby="importHelp">
+      <span class="token">B</span>
+      <span class="fileInfo"><strong data-s="later"></strong><small id="stateB"></small></span>
+      <span class="pickAction" id="actionB"></span>
+    </button>
+  </div>
+  <div id="snapNotice" role="status" class="meta"></div>
+  <div id="snapStatus" role="alert" hidden></div>
+  <div id="snapWaiting">
+    <h2 data-s="readyTitle"></h2>
+    <p data-s="readyBody"></p>
+  </div>
+  <div id="snapReview" hidden>
+    <div class="snapMetrics" id="snapMetrics"></div>
+    <div class="snapFrame">
+      <section class="snapSidebar" aria-labelledby="compareHeading">
+        <div class="snapTools">
+          <div class="bar">
+            <h2 data-t="library" id="compareHeading"></h2>
+            <span id="countPairs" class="meta" role="status"></span>
+          </div>
+          <input id="snapSearch" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="200">
+          <select id="snapFilter"></select>
+        </div>
+        <div id="pairList"></div>
+        <div id="pairNav" class="bar pager">
+          <button id="olderPairs">←</button>
+          <span class="meta" id="whichPairs"></span>
+          <button id="newerPairs">→</button>
+        </div>
+      </section>
+      <section class="snapDetail" id="snapDetail" aria-labelledby="pairTitle" tabindex="-1">
+        <div class="bar snapTop">
+          <h2 id="pairTitle" dir="auto"></h2>
+          <span id="pairBadge" class="snapBadge"></span>
+        </div>
+        <div id="pairMeta" class="meta"></div>
+        <div id="turnDesk"></div>
+        <div id="turnNav" class="bar" hidden>
+          <div class="group">
+            <button id="olderTurn">←</button><span id="whichTurn" role="status"></span><button id="newerTurn">→</button>
+          </div>
+          <select id="turnFilter"></select>
+        </div>
+        <div id="turnBody"></div>
+      </section>
+    </div>
+  </div>
+  <div class="snapFoot">
+    <details id="snapRules">
+      <summary data-s="rules"></summary>
+      <p data-s="joins"></p>
+      <p data-s="messageRule"></p>
+      <p data-s="coverage"></p>
+      <p data-s="scope"></p>
+      <p data-s="privacy"></p>
+    </details>
+    <p id="importHelp" class="meta" data-s="import"></p>
+  </div>
+</main>

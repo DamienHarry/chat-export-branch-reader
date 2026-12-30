@@ -16,13 +16,20 @@ function browser(file) {
 function build() {
   let page = read("page.html");
   const shell = browser("reader.js");
+  if (shell.split("/* CHANGE VIEW */").length !== 2) throw Error("Review the comparison slot.");
   for (const [file, source] of [
+    ["changes.css", read("changes.css")],
+    ["changes.html", read("changes.html")],
     ["engine.cjs", [browser("engine.cjs"), browser("snapshots.cjs")].filter(Boolean).join("\n")],
     ["archive.cjs", browser("archive.cjs")],
-    ["reader.js", shell],
+    ["reader.js", shell.replace("/* CHANGE VIEW */", () => browser("changes.js"))],
   ]) {
     const slot = "@@" + file + "@@";
-    if (page.split(slot).length !== 2 || /<\/script/i.test(source))
+    if (
+      page.split(slot).length !== 2 ||
+      /<\/script/i.test(source) ||
+      (file.endsWith(".css") && /<\/style/i.test(source))
+    )
       throw Error("Review the " + file + " boundary.");
     page = page.replace(slot, () => source);
   }
