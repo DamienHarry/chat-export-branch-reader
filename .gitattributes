@@ -1,0 +1,5 @@
+# Check the released bytes on Windows as well as on Linux and macOS.
+index.html text eol=lf
+dist/compare.cjs text eol=lf
+*.zip binary
+*.png binary

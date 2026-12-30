@@ -1,0 +1,103 @@
+{
+  "format": "branch-changes/1",
+  "before": {
+    "parts": 1,
+    "records": 2,
+    "visible": 5,
+    "review": 0,
+    "omitted": 0
+  },
+  "after": {
+    "parts": 1,
+    "records": 2,
+    "visible": 5,
+    "review": 0,
+    "omitted": 0
+  },
+  "matched": 2,
+  "renamed": 0,
+  "counts": {
+    "branch": 1,
+    "changed": 0,
+    "cut": 0,
+    "longer": 0,
+    "side": 0,
+    "title": 0,
+    "same": 1,
+    "before": 0,
+    "after": 0,
+    "check": 0
+  },
+  "messages": {
+    "kept": 5,
+    "edited": 0,
+    "notVisible": 0,
+    "missing": 0,
+    "newVisible": 0,
+    "newKeys": 0,
+    "movedOff": 1,
+    "movedOn": 1,
+    "newParent": 0,
+    "repeated": 0
+  },
+  "rows": [
+    {
+      "a": [
+        1,
+        1
+      ],
+      "b": [
+        1,
+        2
+      ],
+      "kind": "branch",
+      "issue": null,
+      "shared": 1,
+      "unchanged": 1,
+      "lengthA": 2,
+      "lengthB": 2,
+      "titleChanged": false,
+      "messages": {
+        "kept": 3,
+        "edited": 0,
+        "notVisible": 0,
+        "missing": 0,
+        "newVisible": 0,
+        "newKeys": 0,
+        "movedOff": 1,
+        "movedOn": 1,
+        "newParent": 0,
+        "repeated": 0
+      }
+    },
+    {
+      "a": [
+        1,
+        2
+      ],
+      "b": [
+        1,
+        1
+      ],
+      "kind": "same",
+      "issue": null,
+      "shared": 2,
+      "unchanged": 2,
+      "lengthA": 2,
+      "lengthB": 2,
+      "titleChanged": false,
+      "messages": {
+        "kept": 2,
+        "edited": 0,
+        "notVisible": 0,
+        "missing": 0,
+        "newVisible": 0,
+        "newKeys": 0,
+        "movedOff": 0,
+        "movedOn": 0,
+        "newParent": 0,
+        "repeated": 0
+      }
+    }
+  ]
+}

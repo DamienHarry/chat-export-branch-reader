@@ -21,11 +21,17 @@ const SnapUI = (() => {
     ],
     heading: ["Where did that answer go?", "以前的回答去哪了？"],
     explain: [
-      "Compare two ChatGPT exports on this device. Follow a reply even when the default path has changed.",
-      "在本机对比两次 ChatGPT 导出。即使默认路径变了，也能沿着分支找回旧回复。",
+      "Compare ChatGPT or Claude exports on this device. Find an answer that moved to another branch.",
+      "在本机对比 ChatGPT 或 Claude 导出，找回移到其他分支的回答。",
     ],
     back: ["← Reader", "← 回阅读器"],
-    try: ["Try two exports", "试用两份示例"],
+    try: ["ChatGPT example", "ChatGPT 示例"],
+    tryClaude: ["Claude example", "Claude 示例"],
+    sameKeys: ["Same title. Same ID. Different apps.", "同一标题和标识，两个不同应用。"],
+    accountNote: [
+      "Two fictional chats switch places in B. Match each within its own app. The Claude reply about locker 17 is still there.",
+      "两条虚构的对话在 B 中交换了位置。按来源分别配对后，仍可找回 Claude 中提到 17 号柜的回答。",
+    ],
     forget: ["Clear A & B", "清空 A 和 B"],
     earlier: ["Earlier export", "先前的导出"],
     later: ["Later export", "后来的导出"],
@@ -40,12 +46,12 @@ const SnapUI = (() => {
     ],
     rules: ["How matching works and what stays private", "配对规则与隐私说明"],
     joins: [
-      "Choose two complete exports from the same account. Each conversation needs a unique id or conversation_id in each export. When both fields exist they must agree. Duplicates, malformed records, unusable current paths and ambiguous matches go to Review. Titles, dates and array order cannot establish identity.",
-      "请使用同一账号的两次完整导出。每侧用唯一的 id 或 conversation_id 配对，同时存在的两个字段必须一致。重复、损坏、无法确认当前路径或配对不明确的记录列入待核对。不按标题、时间或数组顺序推断身份。",
+      "Use the same account for both snapshots of each app. ChatGPT uses id or conversation_id. If both exist, they must agree. Claude uses uuid. IDs never match across apps. Duplicates, malformed records, unusable current paths and ambiguous matches go to Review. Titles, dates and array order cannot establish identity.",
+      "每种应用请用同一账号的两次导出。ChatGPT 按 id 或 conversation_id 配对，同时存在时两者必须一致。Claude 按 uuid 配对。不同应用的标识互不匹配。重复、损坏、无法确认当前路径或配对不明确的记录列入待核对。不按标题、时间或数组顺序推断身份。",
     ],
     messageRule: [
-      "Inside a paired chat, a turn is identified by its mapping key. Compare visible role, line-ending-normalized text, omitted part count and nearest visible parent. The default path follows current_node. Its first shared turns use keys, so the words may still differ.",
-      "在已配对的对话中，按 mapping 键识别消息。对比可见角色、统一换行后的文字、省略的部分数量和最近的可见上级。默认路径由 current_node 决定。开头的共有消息按键统计，文字仍可能改变。",
+      "Within a pair we use ChatGPT mapping keys or Claude message UUIDs. Compare visible role, line-ending-normalized text, omitted part count and nearest visible parent. The default path follows current_node or current_leaf_message_uuid. Its first shared turns use keys, so the words may still differ.",
+      "在已配对的对话中，按 ChatGPT 的 mapping 键或 Claude 的消息 UUID 识别消息。对比可见角色、统一换行后的文字、省略的部分数量和最近的可见上级。默认路径由 current_node 或 current_leaf_message_uuid 决定。开头的共有消息按键统计，文字仍可能改变。",
     ],
     coverage: [
       "Only visible user and assistant text is read. Hidden rows, tool calls, attachments, dates, layout and the content of non-text parts are outside the comparison. Titles are trimmed to 500 characters. A matching phrase on another key is a lead. It cannot prove the same message survived.",
@@ -109,9 +115,13 @@ const SnapUI = (() => {
       "No readable conversation graph or visible messages in this entry.",
       "本条记录没有可读的对话结构或可见消息。",
     ],
+    order: [
+      "This Claude export has no parent links. Open it in the reader to browse file order. A comparison needs a verified branch.",
+      "这条 Claude 对话缺少上级链接。可在阅读器按文件顺序查看，无法确定分支并参与对比。",
+    ],
     current: [
-      "No visible endpoint for current_node. The default path is uncertain.",
-      "current_node 没有可见的终点，无法确定默认路径。",
+      "The export does not identify a visible endpoint for the default path.",
+      "导出中没有可用的当前终点，无法确定默认路径。",
     ],
     counterpart: [
       "The corresponding ID on the other side is ambiguous or unreadable.",
@@ -125,6 +135,7 @@ const SnapUI = (() => {
   let input = { A: fresh(), B: fresh() },
     comparison = null,
     synthetic = false,
+    mixedDemo = false,
     flipped = false;
   let selectionAt = 0,
     filtered = [],
@@ -168,8 +179,7 @@ const SnapUI = (() => {
         I("Opened from export ", "来自导出 ") +
         saved.side +
         " · " +
-        I("Path ", "路径 ") +
-        (saved.target + 1) +
+        (saved.orderOnly ? t("fileOrder") : I("Path ", "路径 ") + (saved.target + 1)) +
         I(" · return to restore your library", " · 返回时恢复阅读列表");
     }
     if (!active()) return;
@@ -204,6 +214,8 @@ const SnapUI = (() => {
     $("sourceB").disabled = needA;
     $("importHelp").textContent = L(following ? "focusImport" : "import");
     $("sampleExports").hidden = synthetic;
+    $("tryClaude").hidden = synthetic || picked;
+    $("accountNote").hidden = !mixedDemo;
     $("demoExports").hidden = !synthetic;
     $("forgetExports").disabled =
       !slots.some((side) => input[side].reading || input[side].error || input[side].data) &&
@@ -302,7 +314,7 @@ const SnapUI = (() => {
   }
   function clear() {
     input = { A: fresh(), B: fresh() };
-    synthetic = flipped = wrongDrop = false;
+    synthetic = mixedDemo = flipped = wrongDrop = false;
     $("followA").checked = false;
     $("focusWord").value = "";
     saved = null;
@@ -313,7 +325,7 @@ const SnapUI = (() => {
     showSources();
   }
   function buildExample() {
-    const [a, b] = BranchChanges.samples(zh).map((data) =>
+    const [a, b] = (mixedDemo ? ClaudeAccount : BranchChanges).samples(zh).map((data) =>
       BranchChanges.parse(JSON.stringify(data)),
     );
     input = { A: { ...fresh(), data: flipped ? b : a }, B: { ...fresh(), data: flipped ? a : b } };
@@ -322,6 +334,7 @@ const SnapUI = (() => {
   function example(where) {
     clear();
     synthetic = true;
+    mixedDemo = where === "claude";
     buildExample();
     applyFilter({ rewritten: "hall", echo: "track", rewind: "board" }[where]);
   }
@@ -494,7 +507,8 @@ const SnapUI = (() => {
       );
       const titleText = el("strong", "", title(p));
       titleText.dir = "auto";
-      const state = el("span", "", L(p.kind));
+      const provider = p.b?.record?.provider || p.a?.record?.provider;
+      const state = el("span", "", [provider, L(p.kind)].filter(Boolean).join(" · "));
       const position = (e) => (e ? e.file + "." + e.number : "–");
       const tag = el("small", "", position(p.a) + " → " + position(p.b));
       const meta = el("span", "snapPairMeta");
@@ -741,7 +755,8 @@ const SnapUI = (() => {
     $("pairTitle").textContent = p ? title(p) : I("No matching conversations", "没有匹配的对话");
     $("pairBadge").textContent = p ? L(p.kind) : "";
     $("pairBadge").hidden = !p;
-    $("pairMeta").textContent = p ? "A   " + place(p.a) + "    /    B   " + place(p.b) : "";
+    const provider = p?.b?.record?.provider || p?.a?.record?.provider;
+    $("pairMeta").textContent = p ? (provider ? provider + " · " : "") + "A   " + place(p.a) + "    /    B   " + place(p.b) : "";
     $("turnNav").hidden = !shown.length;
     if (!p) {
       const clearSearch = button(I("Reset filters", "清除筛选"), () => {
@@ -759,7 +774,11 @@ const SnapUI = (() => {
       return;
     }
     if (p.issue) {
-      panel.append(infoCard(L("check"), L(p.issue), null, "pending"));
+      const entry = p.a || p.b;
+      const action = entry.record?.orderOnly
+        ? button(I("Read in file order", "按文件顺序阅读"), () => jump(p.a ? "A" : "B", null), "primary openList")
+        : null;
+      panel.append(infoCard(L("check"), L(p.issue), action, "pending"));
       panel.append(
         el(
           "p",
@@ -964,6 +983,7 @@ const SnapUI = (() => {
       withTitle: $("withTitle").checked,
       side,
       target,
+      orderOnly: rec.orderOnly,
     };
     borrowing = true;
     try {
@@ -1022,6 +1042,10 @@ const SnapUI = (() => {
   }
   $("versions").onclick = $("returnVersions").onclick = () => open();
   $("backToReader").onclick = back;
+  $("tryClaude").onclick = () => {
+    example("claude");
+    $("changesHeading").focus({ preventScroll: true });
+  };
   $("sampleExports").onclick = () => {
     example("rewind");
     $("changesHeading").focus({ preventScroll: true });

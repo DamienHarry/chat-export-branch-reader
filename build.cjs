@@ -20,7 +20,7 @@ function build() {
   for (const [file, source] of [
     ["changes.css", read("changes.css")],
     ["changes.html", read("changes.html")],
-    ["engine.cjs", [browser("engine.cjs"), browser("snapshots.cjs")].filter(Boolean).join("\n")],
+    ["engine.cjs", [browser("account.cjs"), browser("engine.cjs"), browser("snapshots.cjs")].filter(Boolean).join("\n")],
     ["archive.cjs", browser("archive.cjs")],
     ["reader.js", shell.replace("/* CHANGE VIEW */", () => browser("changes.js"))],
   ]) {

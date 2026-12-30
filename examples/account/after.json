@@ -1,0 +1,72 @@
+[
+  {
+    "id": "a0000000-0000-4000-8000-000000000001",
+    "title": "Print pickup",
+    "current_node": "10000000-0000-4000-8000-000000000002",
+    "mapping": {
+      "10000000-0000-4000-8000-000000000001": {
+        "parent": null,
+        "message": {
+          "author": {
+            "role": "user"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "Which print is ready?"
+            ]
+          }
+        }
+      },
+      "10000000-0000-4000-8000-000000000002": {
+        "parent": "10000000-0000-4000-8000-000000000001",
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "The red print is ready at the studio."
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "uuid": "a0000000-0000-4000-8000-000000000001",
+    "name": "Print pickup",
+    "current_leaf_message_uuid": "10000000-0000-4000-8000-000000000003",
+    "chat_messages": [
+      {
+        "uuid": "10000000-0000-4000-8000-000000000003",
+        "sender": "assistant",
+        "parent_message_uuid": "10000000-0000-4000-8000-000000000001",
+        "content": [
+          {
+            "type": "text",
+            "text": "Locker 42 by the west desk."
+          }
+        ]
+      },
+      {
+        "uuid": "10000000-0000-4000-8000-000000000001",
+        "sender": "human",
+        "parent_message_uuid": null,
+        "text": "Where can I pick up the blue print?"
+      },
+      {
+        "uuid": "10000000-0000-4000-8000-000000000002",
+        "sender": "assistant",
+        "parent_message_uuid": "10000000-0000-4000-8000-000000000001",
+        "content": [
+          {
+            "type": "text",
+            "text": "Locker 17 by the east stairs."
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -1,4 +1,7 @@
 "use strict";
+// Node imports
+const ClaudeAccount = require("./account.cjs");
+// Browser code
 const LIMIT = {bytes:64*1024*1024,files:64,chats:20000,nodes:160000,chars:35000000};
 
 function extractMessage(m) {
@@ -14,12 +17,38 @@ function extractMessage(m) {
 }
 
 function budget() { return {chats:0,nodes:0,chars:0}; }
+function readMapping(c,numbers) {
+  const map=c?.mapping;
+  if(!map || typeof map!=="object" || Array.isArray(map))return null;
+  const keys=Object.keys(map);
+  numbers.nodes+=keys.length;
+  if (numbers.nodes>LIMIT.nodes)throw Error("big");
+  const nodes = new Map(), parents=new Set();
+  let bad=0, visible=0;
+  for (const key of keys) {
+    const n=map[key];
+    if(!n || typeof n!=="object" || Array.isArray(n) ||
+      (n.parent!=null && typeof n.parent!=="string")) {bad++;continue;}
+    const text=extractMessage(n.message);
+    if (text) {
+      if((numbers.chars+=text.body.length)>LIMIT.chars)throw Error("big");
+      visible++;
+    }
+    nodes.set(key,{id:key,parent:n.parent??null,text});
+    if(n.parent!=null)parents.add(n.parent);
+  }
+  const title=typeof c.title==="string" ? c.title.trim().slice(0,500) : "";
+  const date=Number.isFinite(c.update_time)?c.update_time:c.create_time;
+  const dateText=typeof date==="number" && date>0 && date<253402300800 ?
+    new Date(date*1000).toISOString().slice(0,10) : "";
+  return {nodes,parents,visible,title,dateText,bad,tip:c.current_node,provider:"ChatGPT",orderOnly:false};
+}
 function parsePart(input,source=1,numbers=budget(),observe=null) {
   let data;
   try {data=JSON.parse(input.replace(/^\uFEFF/,""));}
   catch {throw Error("invalid");}
   if (!Array.isArray(data)) {
-    if (data?.mapping) data=[data];
+    if (data?.mapping || ClaudeAccount.shape(data)) data=[data];
     else if(Array.isArray(data?.conversations))data=data.conversations;
     else throw Error("shape");
   }
@@ -27,29 +56,20 @@ function parsePart(input,source=1,numbers=budget(),observe=null) {
   if (numbers.chats>LIMIT.chats)throw Error("big");
   const records=[]; let rejected=0;
   for(let j=0;j<data.length;j++){
-    const c=data[j], map=c?.mapping;
-    // Review every occurrence of an ID, including rejected entries. A second
-    // unreadable copy still makes cross-export pairing ambiguous.
+    const c=data[j];
+    // An unreadable row can still make an otherwise valid ID ambiguous.
     const slot=observe?.(c,source,j+1);
-    if(!map || typeof map!=="object" || Array.isArray(map)){rejected++;continue;}
-    const keys=Object.keys(map);
-    numbers.nodes+=keys.length;
-    if (numbers.nodes>LIMIT.nodes)throw Error("big");
-    const nodes = new Map(), parents=new Set();
-    let bad=0, visible=0;
-    for (const key of keys) {
-      const n=map[key];
-      if(!n || typeof n!=="object" || Array.isArray(n) ||
-        (n.parent!=null && typeof n.parent!=="string")) {bad++;continue;}
-      const text=extractMessage(n.message);
-      if (text) {
-        if((numbers.chars+=text.body.length)>LIMIT.chars)throw Error("big");
-        visible++;
-      }
-      nodes.set(key,{id:key,parent:n.parent??null,text});
-      if(n.parent!=null)parents.add(n.parent);
+    const input=ClaudeAccount.shape(c)?ClaudeAccount.index(c,numbers,LIMIT):readMapping(c,numbers);
+    if(!input?.visible){rejected++;continue;}
+    const {nodes,parents,visible,title,dateText,tip,provider,orderOnly}=input;
+    let bad=input.bad;
+    if(orderOnly){
+      const first=[...nodes.values()].find(n=>n.text).id;
+      const record={source,number:j+1,title,dateText,visible,nodes,tips:[first],selected:null,bad,provider,orderOnly};
+      if(slot)slot.record=record;
+      records.push(record);
+      continue;
     }
-    if (!visible){rejected++;continue;}
     // Index the nearest visible ancestor once per node. Do not duplicate a long shared path.
     const nearest=new Map();
     for(const key of nodes.keys()){
@@ -66,16 +86,12 @@ function parsePart(input,source=1,numbers=budget(),observe=null) {
         nearest.set(id,prev);
       }
     }
-    const selected=nearest.get(c.current_node)??null;
+    const selected=nearest.get(tip)??null;
     const tips=new Set();
     if(selected!==null)tips.add(selected);
     for(const key of nodes.keys())if(!parents.has(key) && nearest.get(key)!=null)tips.add(nearest.get(key));
     if(!tips.size){rejected++;continue;}
-    const title=typeof c.title==="string" ? c.title.trim().slice(0,500) : "";
-    const date=Number.isFinite(c.update_time)?c.update_time:c.create_time;
-    const dateText=typeof date==="number" && date>0 && date<253402300800 ?
-      new Date(date*1000).toISOString().slice(0,10) : "";
-    const record={source,number:j+1,title,dateText,visible,nodes,tips:[...tips],selected,bad};
+    const record={source,number:j+1,title,dateText,visible,nodes,tips:[...tips],selected,bad,provider,orderOnly};
     if(slot) {
       for (const n of nodes.values()) if (n.text)
         n.previous=n.parent===null?null:nearest.get(n.parent)??null;
@@ -88,6 +104,11 @@ function parsePart(input,source=1,numbers=budget(),observe=null) {
 
 function trace(record,tip) {
   const rows=[], seen=new Set();
+  if(record.orderOnly){
+    if(tip!==record.tips[0])throw Error("invalidBranch");
+    for(const n of record.nodes.values())if(n.text)rows.push({id:n.id,...n.text});
+    return {rows,incomplete:false,omitted:rows.reduce((n,m)=>n+m.omitted,0)};
+  }
   let id=tip,incomplete=false;
   while(id!==null) {
     if(seen.has(id)||!record.nodes.has(id)){incomplete=true;break;}
@@ -125,6 +146,7 @@ function matching(record,phrase) {
 // Index one representative endpoint per matching ancestor in linear time, not a scan of every path.
 function findBranch(record,hit) {
   if(hit===null)return 0;
+  if(record.orderOnly)return record.nodes.get(hit)?.text?0:-1;
   const seen=new Set();
   for(let idx=0;idx<record.tips.length;idx++){
     let id=record.tips[idx];
@@ -181,7 +203,7 @@ const CluePaths=(()=>{
   // complete span so far. Siblings share the prefix and never its mutations.
   // The current endpoint can itself be an internal node.
   function inspect(record,terms,detail=false){
-    if(record.bad)return {kind:"broken"};
+    if(record.bad||record.orderOnly)return {kind:"broken"};
     const k=terms.length,full=(1<<k)-1;
     const marks=new Map();
     let union=0;
@@ -319,9 +341,10 @@ function transcript(record,branch,format,includeTitle=false) {
   const md=format==="md";
   const literal=md?fence:(text=>text);
   const title=includeTitle&&record.title?literal(record.title)+"\n\n":"";
-  const out=[(md?"# ":"")+"Conversation transcript",title+"Path "+(branch+1)+" of "+record.tips.length+
+  const out=[(md?"# ":"")+"Conversation transcript",title+(record.orderOnly?"File order only":"Path "+(branch+1)+" of "+record.tips.length)+
     " · "+rows.length+" messages · "+omitted+" non-text parts omitted"];
-  if(incomplete)out.push("Warning: this path has an unresolved or repeated parent.");
+  if(record.orderOnly)out.push("No parent links were available. This list may include alternative replies.");
+  if(incomplete||record.bad)out.push("Warning: this path has an unresolved or repeated parent.");
   for (const row of rows) {
     out.push((md?"## ":"")+(row.role==="user"?"User":"Assistant"));
     if(row.body)out.push(literal(row.body));

@@ -5,10 +5,15 @@
 const fs = require("node:fs");
 const { open, stat } = require("node:fs/promises");
 const B = require("./src/snapshots.cjs");
+const ClaudeAccount = require("./src/account.cjs");
 const usage = `Usage: node compare.cjs BEFORE AFTER [--rows] [--check] [--follow]
        node compare.cjs --before A1.json --before A2.json --after B.zip [--rows] [--check]
 
-Use one ZIP or 1–64 UTF-8 conversation JSON files per side.
+       node compare.cjs --demo [--rows] [--check] [--follow]
+
+Each side accepts a ZIP or 1–64 UTF-8 conversation JSON files.
+Use ChatGPT or Claude account exports from the same account per provider.
+--demo uses two built-in snapshots with colliding IDs, with no input files.
 The limit is 64 MiB of conversation data per side. ZIP attachments are skipped.
 --follow reads one phrase from standard input. Find matching chats in BEFORE,
 then follow their IDs in AFTER even if the words changed. Scan up to 512 MiB
@@ -18,6 +23,12 @@ Default output contains counts only. --rows adds status and numbered positions.
 Invalid inputs, unsupported ZIPs and read errors exit 2.`;
 
 function options(args) {
+  if (args.includes("--demo")) {
+    const valid = ["--demo", "--check", "--rows", "--follow"];
+    if (args.some((x) => !valid.includes(x)) || new Set(args).size !== args.length)
+      throw Error("usage");
+    return {demo:true, rows:args.includes("--rows"), check:args.includes("--check"), follow:args.includes("--follow")};
+  }
   const inputs = { before: [], after: [], rows: false, check: false, follow: false };
   const plain = [];
   for (let i = 0; i < args.length; i++) {
@@ -93,9 +104,15 @@ async function main(args) {
     console.log(usage);
     return 0;
   }
-  const { before, after, rows, check, follow } = options(args);
-  const a = await load(before, follow ? await phrase() : null),
-    b = await load(after, follow ? a : null);
+  const { before, after, rows, check, follow, demo } = options(args);
+  const samples = demo ? ClaudeAccount.samples() : null;
+  const read = (index, paths, focus) => {
+    if (!samples) return load(paths, focus);
+    const sample = Object.assign(new Blob([JSON.stringify(samples[index])]), {name: "conversations.json"});
+    return B.read([sample], undefined, undefined, focus);
+  };
+  const a = await read(0, before, follow ? await phrase() : null),
+    b = await read(1, after, follow ? a : null);
   const comparison = B.compare(a, b);
   console.log(JSON.stringify(B.report(comparison, rows), null, 2));
   return check && comparison.stats.counts.same !== comparison.pairs.length ? 1 : 0;

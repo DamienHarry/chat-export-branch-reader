@@ -2,8 +2,9 @@
 // Node imports
 const { parsePart, trace, LIMIT, sharedPrefix, budget, matching } = require("./engine.cjs");
 const ChatArchive = require("./archive.cjs");
+const ClaudeAccount = require("./account.cjs");
 // Browser code
-// Pair conversations by unambiguous export keys and turns by mapping keys.
+// Pair conversations by unambiguous provider-specific IDs, then turns by their node keys.
 // Titles, dates, equal-looking messages and array order never establish identity.
 const BranchChanges = (() => {
   const validKey = (x) =>
@@ -51,11 +52,17 @@ const BranchChanges = (() => {
     function observe(raw, file, number) {
       if (++seen > (track ? ChatArchive.MAX.records : LIMIT.chats))
         fail(track ? "zipRecord" : "big");
-      const given = [raw?.id, raw?.conversation_id].filter((x) => x != null);
+      // A leading NUL cannot be a valid ChatGPT ID. Keep provider namespaces
+      // apart even in follow mode and when an unreadable row reserves a key.
+      const account = ClaudeAccount.shape(raw);
+      const mixed = account && Object.hasOwn(raw, "mapping");
+      const given = account && !mixed ? [] : [raw?.id, raw?.conversation_id].filter((x) => x != null);
       const keys = [...new Set(given.filter(validKey))];
+      if ((account || (!raw?.mapping && raw?.uuid != null)) && ClaudeAccount.key(raw.uuid))
+        keys.push("\0" + raw.uuid);
       const issue = !keys.length
         ? "noID"
-        : keys.length !== 1 || !given.every(validKey)
+        : mixed || keys.length !== 1 || !given.every(validKey)
           ? "conflict"
           : null;
       const entry = { file, number, key: issue ? null : keys[0], issue, record: null };
@@ -96,9 +103,11 @@ const BranchChanges = (() => {
               ? "unreadable"
               : r.bad
                 ? "graph"
-                : r.selected === null
-                  ? "current"
-                  : null);
+                : r.orderOnly
+                  ? "order"
+                  : r.selected === null
+                    ? "current"
+                    : null);
         if (e.issue) review++;
         if (r) {
           visible += r.visible;

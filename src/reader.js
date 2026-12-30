@@ -1,9 +1,12 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const pageSource="<!doctype html>\n"+document.documentElement.outerHTML;
-const snapshotLink=/^#(rewind|rewritten|echo)(-zh)?$/.exec(location.hash);
+const snapshotLink=/^#(rewind|rewritten|echo|claude)(-zh)?$/.exec(location.hash);
 let zh=snapshotLink ? !!snapshotLink[2] : ["#clues-zh","#three-zh","#zh"].includes(location.hash)||/^zh/i.test(navigator.language);
 const labels={
+ fileOrder:["File order","文件顺序"],
+ orderNote:["No parent links. Showing file order only. Alternative replies may be adjacent. Multi-clue and version checks skip this list.","缺少上级关系，仅按文件顺序显示。不同版本的回答可能相邻。多线索和版本对比会跳过这份列表。"],
+ accountHelp:["Use ChatGPT conversation mappings or Claude account JSON with chat_messages. Claude text blocks take priority over legacy text. Tool and thinking blocks and attachment contents are excluded. Lists without links can be read in file order. Claude Code logs are unsupported.","支持 ChatGPT 对话树与 Claude 账号导出的 chat_messages。优先使用 Claude 的结构化文本，不显示工具块、思考块或附件正文。没有上级关系的列表可按文件顺序阅读。不支持 Claude Code 日志。"],
  versions:["Compare two exports","对比两次导出"],
  returnVersions:["← Return to comparison","← 返回导出对比"],
  snapshotLimit:["Full comparison accepts 64 MiB of JSON per side. Clear A & B and select Follow a phrase to scan larger arrays.","完整对比每侧上限 64 MiB。对话数组更大时，请清空 A 和 B，勾选「追踪旧词」再试。"],
@@ -18,8 +21,8 @@ const labels={
  clueTry:["Try two searches","试试这两组"],
  apartClues:["Two different stops","分开的两站"],
  sameClues:["Prompt and answer","提问和回答"],
- clueNote:["Search visible text only. Conversations with broken parent links are skipped. Review each result in context.",
-   "只查可见文字。跳过父节点有误的对话。请回到原文核对语境。"],
+ clueNote:["Search visible text only. Chats with incomplete or missing parent links are skipped. Review each result in context.",
+   "只查可见文字。跳过上级关系缺失或有误的对话。请回到原文核对语境。"],
  runClues:["Find paths","查找路径"],
  clueLength:["Use a nonempty phrase up to 200 characters on each line.","每行填写有效词组，最多 200 个字符。"],
  clueDuplicate:["Remove the repeated clue or change its role.","请删除重复线索，或改用不同的角色限定。"],
@@ -33,8 +36,8 @@ const labels={
  scanOne:["One phrase in a title or message","标题或正文中的一个词组"],
  scanSame:["All clues on one path","仅载入一条路径含全部线索的对话"],
  scanAny:["All clues in a chat, including split paths","载入含全部线索的对话，允许分散在不同路径"],
- scanHelp:["2–8 text clues, one per line, any order. Optional u: and a: restrict the role. Titles and damaged conversations are skipped.",
-   "每行一条线索，2 至 8 条，顺序不限。可用 u: 和 a: 限定角色。跳过标题和父节点有误的对话。"],
+ scanHelp:["2–8 text clues, one per line, any order. Optional u: and a: restrict the role. Titles and conversations without reliable paths are skipped.",
+   "每行一条线索，2 至 8 条，顺序不限。可用 u: 和 a: 限定角色。跳过标题以及无法确认分支的对话。"],
  scanEmpty:["No complete conversation fits these clues. Try including split paths or use a single phrase.",
    "未找到符合线索且结构完整的对话。可以允许分散在不同路径，或改用单个词组。"],
  excerpt:["Excerpt","摘录"],clipTitle:["Save an excerpt","保存对话摘录"],clipClose:["Close","关闭"],
@@ -77,7 +80,7 @@ archiveTitle:["Choose conversation files","选择对话文件"],
  zipNone:["No readable conversations matched. Try a different phrase or another part.","没有匹配的可读对话。请更换关键词或分卷。"],
  zipCanceled:["Canceled","已取消"],
  privacy:["On-device only","仅在本机处理"], offline:["↓ Save app","↓ 离线版"],
- hero:["Read your chat archive","阅读导出的对话"],intro:["Open a ChatGPT ZIP or JSON. Find an answer across branches and save one path.","打开 ChatGPT 的 ZIP 或 JSON，跨分支查找回答，单独保存所选路径。"],
+ hero:["Read your chat archive","阅读导出的对话"],intro:["Open a ChatGPT or Claude export. Find a reply across branches and save one path.","打开 ChatGPT 或 Claude 导出，跨分支查找回答并保存一条路径。"],
  example:["Try example","载入示例"], clear:["Clear","清空"], load:["Open ZIP or JSON","打开 ZIP 或 JSON"],
  library:["Conversations","对话列表"],sample:["EXAMPLE","示例"],query:["Search across branches…","跨分支搜索…"],withTitle:["Include title","包含标题"],md:["↓ Markdown","↓ Markdown"],txt:["↓ Text","↓ 纯文本"],
  compare:["Compare paths","并排比较"],reference:["Compare with","对照路径"],swap:["Swap paths","交换路径"],
@@ -89,12 +92,12 @@ archiveTitle:["Choose conversation files","选择对话文件"],
  note:["Only visible user and assistant text on this path is exported. Files may still contain private information. Review before sharing.","只导出当前路径中可见的用户和助手文本。导出的内容仍可能含隐私信息，分享前请检查。"],
  help:["Which exports work? How is privacy handled?","支持哪些格式？如何处理隐私？"],
  scope:["Select one exported ZIP, or choose the conversation JSON files together. The ZIP reader looks for conversations.json and numbered parts. Attachments are not extracted. A successful load replaces the previous view. Duplicate records remain separate.","单独选择一份导出 ZIP，也可同时选择解压后的对话 JSON。工具查找 conversations.json 和编号分卷，不解压附件。每次成功导入替换上次内容，重复记录分开保留。"],
- limits:["Load up to 64 parts and 64 MiB of JSON. A phrase can filter up to 512 MiB of conversation arrays. Keep up to 20,000 conversations, 160,000 nodes and 35 million visible text code units. Some formats are unsupported. Independent of OpenAI.","每次最多载入 64 个分卷、64 MiB 对话 JSON。指定关键词后，可筛选最多 512 MiB 的对话数组。载入结果限 2 万个对话、16 万个节点和 3,500 万个可见文本字符单元。部分格式不受支持。本项目独立于 OpenAI。"],
+ limits:["Load up to 64 parts and 64 MiB of JSON. A phrase can filter up to 512 MiB of conversation arrays. Keep up to 20,000 conversations, 160,000 nodes and 35 million visible text code units. Some formats are unsupported. Independent of OpenAI and Anthropic.","每次最多载入 64 个分卷、64 MiB 对话 JSON。指定关键词后，可筛选最多 512 MiB 的对话数组。载入结果限 2 万个对话、16 万个节点和 3,500 万个可见文本字符单元。部分格式不受支持。本项目独立于 OpenAI 和 Anthropic。"],
  safety:["The app makes no data requests. Imported content stays in memory and is shown as text. The offline copy includes only the app and sample data. For sensitive archives, open the downloaded HTML in a trusted offline browser. Markdown export uses literal fenced blocks. No automatic redaction.","应用不请求外部数据。导入内容保留在内存中，按纯文本显示。离线版只含应用与示例。敏感记录建议用可信浏览器离线打开。Markdown 正文存为字面文本块，不自动脱敏。"],
  repo:["Code & feedback →","源码与反馈 →"], untitled:["Untitled conversation","未命名对话"],empty:["Open a ZIP or choose conversation JSON files.","打开 ZIP 或选择对话 JSON 文件。"],
  none:["No matching conversations.","没有匹配的对话。"],user:["You","用户"],assistant:["Assistant","助手"],current:["Current","当前"],other:["Alternate","备选"],unmarked:["Path","路径"],
  located:["From comparison","来自导出对比"],hit:["Search hit","搜索命中"], more:["Show full message","展开全文"],less:["Collapse","收起"],
- invalid:["Invalid conversation JSON.","对话 JSON 格式无效。"],shape:["Expected conversation JSON with a mapping.","请选择包含 mapping 的对话 JSON 文件。"],noData:["No readable chat messages found.","未找到可读对话。"],encoding:["Unable to read as UTF-8.","无法以 UTF-8 读取。"],
+ invalid:["Invalid conversation JSON.","对话 JSON 格式无效。"],shape:["Expected ChatGPT mapping or Claude chat_messages in the conversation JSON.","请选择带有 mapping 或 chat_messages 的对话 JSON。"],noData:["No readable chat messages found.","未找到可读对话。"],encoding:["Unable to read as UTF-8.","无法以 UTF-8 读取。"],
  big:["Import limits exceeded. Choose fewer files or smaller parts.","超过导入限制，请减少文件数量或使用更小的分卷。"],reading:["Reading on your device…","正在本机读取…"],
  fallback:["Current branch unavailable. Check the selected path.","缺少当前分支信息，请确认所选路径。"],broken:["Incomplete or cyclic parent links. Review the available messages.","上级节点缺失或循环，请核对现有消息。"],
  hitGone:["This match is outside the displayed path.","搜索结果在其他路径上。"],omitted:["non-text parts omitted","个非文本部分已省略"],artificial:["Synthetic sample","合成示例"]
@@ -142,7 +145,7 @@ function selectionNote(){
   const count=zh?"已选 "+a+" / "+b+" 个分卷":a+" of "+b+" parts selected";
   const number=zh?"扫描 "+info.scanned+" 条，载入 "+all.length+" 条":info.scanned+" scanned, "+all.length+" loaded";
   const limit=zh?"搜索只覆盖已载入的对话。更换范围请重新打开文件。":"Search covers the loaded conversations. Reopen the file for another selection.";
-  const gap=info.broken?(zh?" · 结构有误，跳过 "+info.broken+" 条":" · Skipped "+info.broken+" with parent errors"):"";
+  const gap=info.broken?(zh?" · 分支无法核对，跳过 "+info.broken+" 条":" · Skipped "+info.broken+" without reliable paths"):"";
   box.textContent=count+" · "+number+gap+((info.filtered||a!==b)?" · "+limit:"");
 }
 function modalMessage(text=""){
@@ -367,7 +370,7 @@ async function runClues(preferRecord=null,scroll=false){
 function showClueResult(index){
   if(!clueSpec||$("clueInput").value!==clueText)return;
   const total=clueList.length;
-  const skipped=clueSkipped?(zh?" · 跳过结构有误的对话 "+clueSkipped:" · "+clueSkipped+" skipped for parent errors"):"";
+  const skipped=clueSkipped?(zh?" · 跳过无法核对分支的对话 "+clueSkipped:" · "+clueSkipped+" skipped for uncertain paths"):"";
   if(!total){clueNotice(t("clueEmpty")+skipped);return;}
   if(index<0||index>=total)return;
   clueAt=index;
@@ -537,9 +540,9 @@ function drawBookList(){
     const rec=results[i].record;
     const button=el("button","entry");
     button.append(el("strong",null,rec.title||t("untitled")));
-    const howmany=zh?rec.tips.length+" 条路径":rec.tips.length+(rec.tips.length===1?" path":" paths");
+    const howmany=rec.orderOnly?t("fileOrder"):zh?rec.tips.length+" 条路径":rec.tips.length+(rec.tips.length===1?" path":" paths");
     const place=demo?t("artificial"):(zh?"文件 ":"File ")+rec.source+" · #"+rec.number;
-    button.append(el("small",null,[howmany,rec.dateText||place].join("  ·  ")));
+    button.append(el("small",null,[rec.provider,howmany,rec.dateText||place].join("  ·  ")));
     if(results[i].hit!==null)button.append(el("small","where",t(results[i].fromComparison?"located":"hit")));
     button.onclick=()=>showBook(i);frag.append(button);
   }
@@ -568,7 +571,7 @@ function showBook(index,keep=false){
   const {record:r,hit}=results[index];
   $("title").textContent=r.title||t("untitled");
   const origin=demo?t("artificial"):(zh?"文件 ":"File ")+r.source+" · #"+r.number;
-  $("about").textContent=[origin,r.dateText,zh?r.visible+" 个可见节点":r.visible+" visible nodes"].filter(Boolean).join("   ·   ");
+  $("about").textContent=[r.provider,origin,r.dateText,zh?r.visible+" 个可见节点":r.visible+" visible nodes"].filter(Boolean).join("   ·   ");
   if(!keep)branch=Math.max(0,findBranch(r,hit));
   drawPath(keep);
 }
@@ -604,7 +607,8 @@ function drawPath(keep=false) {
   $("strip").replaceChildren(strip);
   hitIndex=clueFocus?clueFocus.path.positions[clueFocus.which]-1:pathRows.findIndex(m=>m.id===hit);
   const warnings=[];
-  if(r.selected===null)warnings.push(t("fallback"));
+  if(r.orderOnly)warnings.push(t("orderNote"));
+  else if(r.selected===null)warnings.push(t("fallback"));
   if(current.incomplete||r.bad)warnings.push(t("broken"));
   if(hit!==null && hitIndex<0)warnings.push(t("hitGone"));
   $("warning").textContent=warnings.join(" ");$("warning").hidden=!warnings.length;
@@ -626,7 +630,7 @@ function drawOptions(select,r,selected,exclude=-1){
   for(let i=first;i<Math.min(count,first+80);i++){
     const tip=r.tips[i],body=r.nodes.get(tip).text.body;
     const label=r.selected===null?t("unmarked"):tip===r.selected?t("current"):t("other");
-    const opt=el("option",null,label+" "+(i+1)+"/"+count+" · "+body.slice(0,52).replace(/\s+/g," "));
+    const opt=el("option",null,r.orderOnly?t("fileOrder"):label+" "+(i+1)+"/"+count+" · "+body.slice(0,52).replace(/\s+/g," "));
     opt.value=String(i);opt.disabled=i===exclude;frag.append(opt);
   }
   select.replaceChildren(frag);select.value=String(selected);

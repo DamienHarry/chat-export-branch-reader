@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-RBc6YfSdH9eqFm71vVcU/++wUCwSYHxCyHQCStV+Ypc=' 'sha256-8dBZUoSqocrJVxmzz3yhsjPjF8/o+EBp9GVXYgxqfBQ=' 'sha256-ZDkjOtfsoItiI7FMoelSGuJPU7HRWH8AEtSyENoxCzo='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Compare two ChatGPT exports locally. Recover an old answer on another branch, find clues along one path and save a masked excerpt offline.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-8ePCASBqjshGvWFWOkCf5B2ojIG6m/faQL3RWtoFn6E=' 'sha256-8dBZUoSqocrJVxmzz3yhsjPjF8/o+EBp9GVXYgxqfBQ=' 'sha256-9tbv4AUwrat8jQTmIPN0lMykl7rEwtrdhYBFB7SBvtg='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Compare ChatGPT or Claude exports locally. Recover an old answer on another branch, find clues along one path and save a masked excerpt offline.">
 <title>Branch Reader · Offline chat export viewer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect fill='%235e438e' width='48' height='48' rx='13'/%3E%3Cpath fill='none' stroke='white' stroke-width='3' d='M14 11v26m0-7C14 17 34 27 34 12'/%3E%3Cg fill='%23f0ce73'%3E%3Ccircle cx='14' cy='11' r='5'/%3E%3Ccircle cx='34' cy='11' r='5'/%3E%3Ccircle cx='14' cy='37' r='5'/%3E%3C/g%3E%3C/svg%3E">
 <style>
@@ -261,6 +261,20 @@ textarea:focus-visible{outline-offset:3px}#clipTerms{border-radius:9px;min-width
 }
 .snapHead {
   padding-block: 21px 17px;
+}
+#accountNote {
+  margin: 0 0 14px;
+  padding: 11px 14px;
+  border-left: 4px solid var(--purple);
+  border-radius: 7px;
+  background: var(--lav);
+  color: var(--ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#accountNote strong {
+  color: var(--purple);
+  margin-right: 5px;
 }
 .snapHead h1 {
   font-size: clamp(22px, 2.15vw, 30px);
@@ -1215,7 +1229,7 @@ textarea:focus-visible{outline-offset:3px}#clipTerms{border-radius:9px;min-width
   </div>
 </main>
 <footer id="readerFoot" class="wrap bar">
-  <details><summary data-t="help"></summary><p data-t="scope"></p><p data-t="limits"></p><p data-t="safety"></p></details>
+  <details><summary data-t="help"></summary><p data-t="scope"></p><p data-t="accountHelp"></p><p data-t="limits"></p><p data-t="safety"></p></details>
   <a href="https://github.com/DamienHarry/chat-export-branch-reader" target="_blank" rel="noopener noreferrer" data-t="repo"></a>
 </footer>
 <main id="changes" class="wrap" hidden>
@@ -1227,10 +1241,12 @@ textarea:focus-visible{outline-offset:3px}#clipTerms{border-radius:9px;min-width
     <div class="group">
       <button class="plain" id="backToReader" data-s="back"></button>
       <button id="sampleExports" data-s="try"></button>
+      <button id="tryClaude" data-s="tryClaude"></button>
       <span class="tag" id="demoExports" data-t="sample" hidden></span>
       <button id="forgetExports" data-s="forget"></button>
     </div>
   </div>
+  <div id="accountNote" hidden><strong data-s="sameKeys"></strong> <span data-s="accountNote"></span></div>
   <div class="dropGrid">
     <input type="file" id="snapFileA" accept=".json,.zip,application/json,application/zip" multiple hidden>
     <button class="snapSource" id="sourceA" data-pick="A" aria-describedby="importHelp">
@@ -1403,6 +1419,125 @@ textarea:focus-visible{outline-offset:3px}#clipTerms{border-radius:9px;min-width
 <noscript>请启用 JavaScript。 JavaScript is required to parse your files locally.</noscript>
 <script id="engine">
 "use strict";
+
+// Claude account exports can contain both a flattened "text" and structured
+// blocks for the same turn. Read a single representation. In particular never
+// fall back to a flattened copy of a tool result or a hidden reasoning block.
+const ClaudeAccount = (() => {
+  const roots = new Set([
+    "00000000-0000-4000-8000-000000000000",
+    "00000000-0000-0000-0000-000000000000",
+  ]);
+  const plain = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  const shape = (v) => plain(v) && Object.hasOwn(v, "chat_messages");
+  const key = (id) => typeof id === "string" && id.length > 0 && id.length <= 512 &&
+    id.trim() === id && !roots.has(id) && !/[\u0000-\u001f\u007f-\u009f\ud800-\udfff]/u.test(id);
+  const isRoot = (id) => id == null || roots.has(id);
+  function message(m) {
+    if (m.sender !== "human" && m.sender !== "assistant") return null;
+    if (m.is_hidden || m.is_visually_hidden_from_conversation) return null;
+    const role = m.sender === "human" ? "user" : "assistant";
+    const lines = [];
+    let omitted = 0;
+    const blocks = m.content;
+    if (blocks == null || (Array.isArray(blocks) && blocks.length === 0)) {
+      if (typeof m.text === "string") lines.push(m.text);
+    } else if (Array.isArray(blocks)) {
+      for (const b of blocks) {
+        if (plain(b) && b.type === "text" && typeof b.text === "string" && !b.is_hidden)
+          lines.push(b.text);
+        else omitted++;
+      }
+    } else {
+      // An unknown representation may supersede the legacy text field.
+      omitted++;
+    }
+    for (const list of [m.attachments, m.files]) if (Array.isArray(list)) omitted += list.length;
+    const body = lines.join("\n").replace(/\r\n?/g, "\n");
+    if (!body.trim() && !omitted) return null;
+    return {role, body, omitted};
+  }
+  function isoDay(c) {
+    for (const s of [c.updated_at, c.created_at]) {
+      if (typeof s !== "string" || s.length > 48 ||
+          !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(s)) continue;
+      const t = Date.parse(s);
+      if (Number.isFinite(t) && t > 0 && t < 253402300800000)
+        return new Date(t).toISOString().slice(0, 10);
+    }
+    return "";
+  }
+  function index(c, numbers, limit) {
+    const turns = c.chat_messages;
+    if (Object.hasOwn(c, "mapping") || !Array.isArray(turns) || !turns.length) return null;
+    if ((numbers.nodes += turns.length) > limit.nodes) throw Error("big");
+    if (!turns.every(plain)) return null;
+    // In exports without links, array positions are for display only.
+    // Reading order must never be used to infer parents, co-occurrence or identity.
+    const linked = turns.some((m) => !isRoot(m.parent_message_uuid));
+    const orderOnly = !linked && (turns.length > 1 || !Object.hasOwn(turns[0], "parent_message_uuid"));
+    const nodes = new Map(), parents = new Set();
+    let visible = 0, bad = 0;
+    for (let i = 0; i < turns.length; i++) {
+      const m = turns[i];
+      const id = orderOnly ? String(i) : m.uuid;
+      if (!key(id) || nodes.has(id)) return null;
+      const raw = m.parent_message_uuid;
+      const parent = isRoot(raw) ? null : raw;
+      if (parent !== null && !key(parent)) return null;
+      if (!orderOnly && !Object.hasOwn(m, "parent_message_uuid")) bad++;
+      const text = message(m);
+      if (text) {
+        if ((numbers.chars += text.body.length) > limit.chars) throw Error("big");
+        visible++;
+      }
+      nodes.set(id, {id, parent, text});
+      if (parent !== null) parents.add(parent);
+    }
+    const title = typeof c.name === "string" ? c.name.trim().slice(0, 500) : "";
+    return {nodes, parents, title, visible, bad, orderOnly, dateText: isoDay(c),
+      tip: orderOnly ? null : c.current_leaf_message_uuid, provider: "Claude"};
+  }
+  // Deliberately reuse a title and conversation ID across providers.
+  // The later array is in a different order, as are its Claude messages.
+  function samples(zh = false) {
+    const t = (en, cn) => zh ? cn : en;
+    const title = t("Print pickup", "取版画");
+    const id = "a0000000-0000-4000-8000-000000000001";
+    const q = "10000000-0000-4000-8000-000000000001";
+    const east = "10000000-0000-4000-8000-000000000002";
+    const west = "10000000-0000-4000-8000-000000000003";
+    const ask = {
+      uuid: q, sender: "human", parent_message_uuid: null,
+      text: t("Where can I pick up the blue print?", "蓝色版画去哪里取？"),
+    };
+    const earlier = {
+      uuid: east, sender: "assistant", parent_message_uuid: q,
+      content: [{type: "text", text: t("Locker 17 by the east stairs.", "东侧楼梯旁，17 号柜。")}],
+    };
+    const later = {
+      uuid: west, sender: "assistant", parent_message_uuid: q,
+      content: [{type: "text", text: t("Locker 42 by the west desk.", "西侧前台旁，42 号柜。")}],
+    };
+    const account = (after) => ({
+      uuid: id, name: title, current_leaf_message_uuid: after ? west : east,
+      chat_messages: after ? [later, ask, earlier] : [ask, earlier, later],
+    });
+    const turn = (role, text, parent) => ({
+      parent, message: {author: {role}, content: {content_type: "text", parts: [text]}},
+    });
+    const other = () => ({
+      id, title, current_node: east,
+      mapping: {
+        [q]: turn("user", t("Which print is ready?", "哪张版画可以取了？"), null),
+        [east]: turn("assistant", t("The red print is ready at the studio.", "红色版画可以去工作室取了。"), q),
+      },
+    });
+    return [[account(false), other()], [other(), account(true)]];
+  }
+  return Object.freeze({shape, key, index, samples});
+})();
+"use strict";
 const LIMIT = {bytes:64*1024*1024,files:64,chats:20000,nodes:160000,chars:35000000};
 
 function extractMessage(m) {
@@ -1418,12 +1553,38 @@ function extractMessage(m) {
 }
 
 function budget() { return {chats:0,nodes:0,chars:0}; }
+function readMapping(c,numbers) {
+  const map=c?.mapping;
+  if(!map || typeof map!=="object" || Array.isArray(map))return null;
+  const keys=Object.keys(map);
+  numbers.nodes+=keys.length;
+  if (numbers.nodes>LIMIT.nodes)throw Error("big");
+  const nodes = new Map(), parents=new Set();
+  let bad=0, visible=0;
+  for (const key of keys) {
+    const n=map[key];
+    if(!n || typeof n!=="object" || Array.isArray(n) ||
+      (n.parent!=null && typeof n.parent!=="string")) {bad++;continue;}
+    const text=extractMessage(n.message);
+    if (text) {
+      if((numbers.chars+=text.body.length)>LIMIT.chars)throw Error("big");
+      visible++;
+    }
+    nodes.set(key,{id:key,parent:n.parent??null,text});
+    if(n.parent!=null)parents.add(n.parent);
+  }
+  const title=typeof c.title==="string" ? c.title.trim().slice(0,500) : "";
+  const date=Number.isFinite(c.update_time)?c.update_time:c.create_time;
+  const dateText=typeof date==="number" && date>0 && date<253402300800 ?
+    new Date(date*1000).toISOString().slice(0,10) : "";
+  return {nodes,parents,visible,title,dateText,bad,tip:c.current_node,provider:"ChatGPT",orderOnly:false};
+}
 function parsePart(input,source=1,numbers=budget(),observe=null) {
   let data;
   try {data=JSON.parse(input.replace(/^\uFEFF/,""));}
   catch {throw Error("invalid");}
   if (!Array.isArray(data)) {
-    if (data?.mapping) data=[data];
+    if (data?.mapping || ClaudeAccount.shape(data)) data=[data];
     else if(Array.isArray(data?.conversations))data=data.conversations;
     else throw Error("shape");
   }
@@ -1431,29 +1592,20 @@ function parsePart(input,source=1,numbers=budget(),observe=null) {
   if (numbers.chats>LIMIT.chats)throw Error("big");
   const records=[]; let rejected=0;
   for(let j=0;j<data.length;j++){
-    const c=data[j], map=c?.mapping;
-    // Review every occurrence of an ID, including rejected entries. A second
-    // unreadable copy still makes cross-export pairing ambiguous.
+    const c=data[j];
+    // An unreadable row can still make an otherwise valid ID ambiguous.
     const slot=observe?.(c,source,j+1);
-    if(!map || typeof map!=="object" || Array.isArray(map)){rejected++;continue;}
-    const keys=Object.keys(map);
-    numbers.nodes+=keys.length;
-    if (numbers.nodes>LIMIT.nodes)throw Error("big");
-    const nodes = new Map(), parents=new Set();
-    let bad=0, visible=0;
-    for (const key of keys) {
-      const n=map[key];
-      if(!n || typeof n!=="object" || Array.isArray(n) ||
-        (n.parent!=null && typeof n.parent!=="string")) {bad++;continue;}
-      const text=extractMessage(n.message);
-      if (text) {
-        if((numbers.chars+=text.body.length)>LIMIT.chars)throw Error("big");
-        visible++;
-      }
-      nodes.set(key,{id:key,parent:n.parent??null,text});
-      if(n.parent!=null)parents.add(n.parent);
+    const input=ClaudeAccount.shape(c)?ClaudeAccount.index(c,numbers,LIMIT):readMapping(c,numbers);
+    if(!input?.visible){rejected++;continue;}
+    const {nodes,parents,visible,title,dateText,tip,provider,orderOnly}=input;
+    let bad=input.bad;
+    if(orderOnly){
+      const first=[...nodes.values()].find(n=>n.text).id;
+      const record={source,number:j+1,title,dateText,visible,nodes,tips:[first],selected:null,bad,provider,orderOnly};
+      if(slot)slot.record=record;
+      records.push(record);
+      continue;
     }
-    if (!visible){rejected++;continue;}
     // Index the nearest visible ancestor once per node. Do not duplicate a long shared path.
     const nearest=new Map();
     for(const key of nodes.keys()){
@@ -1470,16 +1622,12 @@ function parsePart(input,source=1,numbers=budget(),observe=null) {
         nearest.set(id,prev);
       }
     }
-    const selected=nearest.get(c.current_node)??null;
+    const selected=nearest.get(tip)??null;
     const tips=new Set();
     if(selected!==null)tips.add(selected);
     for(const key of nodes.keys())if(!parents.has(key) && nearest.get(key)!=null)tips.add(nearest.get(key));
     if(!tips.size){rejected++;continue;}
-    const title=typeof c.title==="string" ? c.title.trim().slice(0,500) : "";
-    const date=Number.isFinite(c.update_time)?c.update_time:c.create_time;
-    const dateText=typeof date==="number" && date>0 && date<253402300800 ?
-      new Date(date*1000).toISOString().slice(0,10) : "";
-    const record={source,number:j+1,title,dateText,visible,nodes,tips:[...tips],selected,bad};
+    const record={source,number:j+1,title,dateText,visible,nodes,tips:[...tips],selected,bad,provider,orderOnly};
     if(slot) {
       for (const n of nodes.values()) if (n.text)
         n.previous=n.parent===null?null:nearest.get(n.parent)??null;
@@ -1492,6 +1640,11 @@ function parsePart(input,source=1,numbers=budget(),observe=null) {
 
 function trace(record,tip) {
   const rows=[], seen=new Set();
+  if(record.orderOnly){
+    if(tip!==record.tips[0])throw Error("invalidBranch");
+    for(const n of record.nodes.values())if(n.text)rows.push({id:n.id,...n.text});
+    return {rows,incomplete:false,omitted:rows.reduce((n,m)=>n+m.omitted,0)};
+  }
   let id=tip,incomplete=false;
   while(id!==null) {
     if(seen.has(id)||!record.nodes.has(id)){incomplete=true;break;}
@@ -1529,6 +1682,7 @@ function matching(record,phrase) {
 // Index one representative endpoint per matching ancestor in linear time, not a scan of every path.
 function findBranch(record,hit) {
   if(hit===null)return 0;
+  if(record.orderOnly)return record.nodes.get(hit)?.text?0:-1;
   const seen=new Set();
   for(let idx=0;idx<record.tips.length;idx++){
     let id=record.tips[idx];
@@ -1585,7 +1739,7 @@ const CluePaths=(()=>{
   // complete span so far. Siblings share the prefix and never its mutations.
   // The current endpoint can itself be an internal node.
   function inspect(record,terms,detail=false){
-    if(record.bad)return {kind:"broken"};
+    if(record.bad||record.orderOnly)return {kind:"broken"};
     const k=terms.length,full=(1<<k)-1;
     const marks=new Map();
     let union=0;
@@ -1723,9 +1877,10 @@ function transcript(record,branch,format,includeTitle=false) {
   const md=format==="md";
   const literal=md?fence:(text=>text);
   const title=includeTitle&&record.title?literal(record.title)+"\n\n":"";
-  const out=[(md?"# ":"")+"Conversation transcript",title+"Path "+(branch+1)+" of "+record.tips.length+
+  const out=[(md?"# ":"")+"Conversation transcript",title+(record.orderOnly?"File order only":"Path "+(branch+1)+" of "+record.tips.length)+
     " · "+rows.length+" messages · "+omitted+" non-text parts omitted"];
-  if(incomplete)out.push("Warning: this path has an unresolved or repeated parent.");
+  if(record.orderOnly)out.push("No parent links were available. This list may include alternative replies.");
+  if(incomplete||record.bad)out.push("Warning: this path has an unresolved or repeated parent.");
   for (const row of rows) {
     out.push((md?"## ":"")+(row.role==="user"?"User":"Assistant"));
     if(row.body)out.push(literal(row.body));
@@ -1839,7 +1994,7 @@ function examples() {
   ];
 }
 "use strict";
-// Pair conversations by unambiguous export keys and turns by mapping keys.
+// Pair conversations by unambiguous provider-specific IDs, then turns by their node keys.
 // Titles, dates, equal-looking messages and array order never establish identity.
 const BranchChanges = (() => {
   const validKey = (x) =>
@@ -1887,11 +2042,17 @@ const BranchChanges = (() => {
     function observe(raw, file, number) {
       if (++seen > (track ? ChatArchive.MAX.records : LIMIT.chats))
         fail(track ? "zipRecord" : "big");
-      const given = [raw?.id, raw?.conversation_id].filter((x) => x != null);
+      // A leading NUL cannot be a valid ChatGPT ID. Keep provider namespaces
+      // apart even in follow mode and when an unreadable row reserves a key.
+      const account = ClaudeAccount.shape(raw);
+      const mixed = account && Object.hasOwn(raw, "mapping");
+      const given = account && !mixed ? [] : [raw?.id, raw?.conversation_id].filter((x) => x != null);
       const keys = [...new Set(given.filter(validKey))];
+      if ((account || (!raw?.mapping && raw?.uuid != null)) && ClaudeAccount.key(raw.uuid))
+        keys.push("\0" + raw.uuid);
       const issue = !keys.length
         ? "noID"
-        : keys.length !== 1 || !given.every(validKey)
+        : mixed || keys.length !== 1 || !given.every(validKey)
           ? "conflict"
           : null;
       const entry = { file, number, key: issue ? null : keys[0], issue, record: null };
@@ -1932,9 +2093,11 @@ const BranchChanges = (() => {
               ? "unreadable"
               : r.bad
                 ? "graph"
-                : r.selected === null
-                  ? "current"
-                  : null);
+                : r.orderOnly
+                  ? "order"
+                  : r.selected === null
+                    ? "current"
+                    : null);
         if (e.issue) review++;
         if (r) {
           visible += r.visible;
@@ -2653,9 +2816,12 @@ const ChatArchive=(()=>{
 "use strict";
 const $=id=>document.getElementById(id);
 const pageSource="<!doctype html>\n"+document.documentElement.outerHTML;
-const snapshotLink=/^#(rewind|rewritten|echo)(-zh)?$/.exec(location.hash);
+const snapshotLink=/^#(rewind|rewritten|echo|claude)(-zh)?$/.exec(location.hash);
 let zh=snapshotLink ? !!snapshotLink[2] : ["#clues-zh","#three-zh","#zh"].includes(location.hash)||/^zh/i.test(navigator.language);
 const labels={
+ fileOrder:["File order","文件顺序"],
+ orderNote:["No parent links. Showing file order only. Alternative replies may be adjacent. Multi-clue and version checks skip this list.","缺少上级关系，仅按文件顺序显示。不同版本的回答可能相邻。多线索和版本对比会跳过这份列表。"],
+ accountHelp:["Use ChatGPT conversation mappings or Claude account JSON with chat_messages. Claude text blocks take priority over legacy text. Tool and thinking blocks and attachment contents are excluded. Lists without links can be read in file order. Claude Code logs are unsupported.","支持 ChatGPT 对话树与 Claude 账号导出的 chat_messages。优先使用 Claude 的结构化文本，不显示工具块、思考块或附件正文。没有上级关系的列表可按文件顺序阅读。不支持 Claude Code 日志。"],
  versions:["Compare two exports","对比两次导出"],
  returnVersions:["← Return to comparison","← 返回导出对比"],
  snapshotLimit:["Full comparison accepts 64 MiB of JSON per side. Clear A & B and select Follow a phrase to scan larger arrays.","完整对比每侧上限 64 MiB。对话数组更大时，请清空 A 和 B，勾选「追踪旧词」再试。"],
@@ -2670,8 +2836,8 @@ const labels={
  clueTry:["Try two searches","试试这两组"],
  apartClues:["Two different stops","分开的两站"],
  sameClues:["Prompt and answer","提问和回答"],
- clueNote:["Search visible text only. Conversations with broken parent links are skipped. Review each result in context.",
-   "只查可见文字。跳过父节点有误的对话。请回到原文核对语境。"],
+ clueNote:["Search visible text only. Chats with incomplete or missing parent links are skipped. Review each result in context.",
+   "只查可见文字。跳过上级关系缺失或有误的对话。请回到原文核对语境。"],
  runClues:["Find paths","查找路径"],
  clueLength:["Use a nonempty phrase up to 200 characters on each line.","每行填写有效词组，最多 200 个字符。"],
  clueDuplicate:["Remove the repeated clue or change its role.","请删除重复线索，或改用不同的角色限定。"],
@@ -2685,8 +2851,8 @@ const labels={
  scanOne:["One phrase in a title or message","标题或正文中的一个词组"],
  scanSame:["All clues on one path","仅载入一条路径含全部线索的对话"],
  scanAny:["All clues in a chat, including split paths","载入含全部线索的对话，允许分散在不同路径"],
- scanHelp:["2–8 text clues, one per line, any order. Optional u: and a: restrict the role. Titles and damaged conversations are skipped.",
-   "每行一条线索，2 至 8 条，顺序不限。可用 u: 和 a: 限定角色。跳过标题和父节点有误的对话。"],
+ scanHelp:["2–8 text clues, one per line, any order. Optional u: and a: restrict the role. Titles and conversations without reliable paths are skipped.",
+   "每行一条线索，2 至 8 条，顺序不限。可用 u: 和 a: 限定角色。跳过标题以及无法确认分支的对话。"],
  scanEmpty:["No complete conversation fits these clues. Try including split paths or use a single phrase.",
    "未找到符合线索且结构完整的对话。可以允许分散在不同路径，或改用单个词组。"],
  excerpt:["Excerpt","摘录"],clipTitle:["Save an excerpt","保存对话摘录"],clipClose:["Close","关闭"],
@@ -2729,7 +2895,7 @@ archiveTitle:["Choose conversation files","选择对话文件"],
  zipNone:["No readable conversations matched. Try a different phrase or another part.","没有匹配的可读对话。请更换关键词或分卷。"],
  zipCanceled:["Canceled","已取消"],
  privacy:["On-device only","仅在本机处理"], offline:["↓ Save app","↓ 离线版"],
- hero:["Read your chat archive","阅读导出的对话"],intro:["Open a ChatGPT ZIP or JSON. Find an answer across branches and save one path.","打开 ChatGPT 的 ZIP 或 JSON，跨分支查找回答，单独保存所选路径。"],
+ hero:["Read your chat archive","阅读导出的对话"],intro:["Open a ChatGPT or Claude export. Find a reply across branches and save one path.","打开 ChatGPT 或 Claude 导出，跨分支查找回答并保存一条路径。"],
  example:["Try example","载入示例"], clear:["Clear","清空"], load:["Open ZIP or JSON","打开 ZIP 或 JSON"],
  library:["Conversations","对话列表"],sample:["EXAMPLE","示例"],query:["Search across branches…","跨分支搜索…"],withTitle:["Include title","包含标题"],md:["↓ Markdown","↓ Markdown"],txt:["↓ Text","↓ 纯文本"],
  compare:["Compare paths","并排比较"],reference:["Compare with","对照路径"],swap:["Swap paths","交换路径"],
@@ -2741,12 +2907,12 @@ archiveTitle:["Choose conversation files","选择对话文件"],
  note:["Only visible user and assistant text on this path is exported. Files may still contain private information. Review before sharing.","只导出当前路径中可见的用户和助手文本。导出的内容仍可能含隐私信息，分享前请检查。"],
  help:["Which exports work? How is privacy handled?","支持哪些格式？如何处理隐私？"],
  scope:["Select one exported ZIP, or choose the conversation JSON files together. The ZIP reader looks for conversations.json and numbered parts. Attachments are not extracted. A successful load replaces the previous view. Duplicate records remain separate.","单独选择一份导出 ZIP，也可同时选择解压后的对话 JSON。工具查找 conversations.json 和编号分卷，不解压附件。每次成功导入替换上次内容，重复记录分开保留。"],
- limits:["Load up to 64 parts and 64 MiB of JSON. A phrase can filter up to 512 MiB of conversation arrays. Keep up to 20,000 conversations, 160,000 nodes and 35 million visible text code units. Some formats are unsupported. Independent of OpenAI.","每次最多载入 64 个分卷、64 MiB 对话 JSON。指定关键词后，可筛选最多 512 MiB 的对话数组。载入结果限 2 万个对话、16 万个节点和 3,500 万个可见文本字符单元。部分格式不受支持。本项目独立于 OpenAI。"],
+ limits:["Load up to 64 parts and 64 MiB of JSON. A phrase can filter up to 512 MiB of conversation arrays. Keep up to 20,000 conversations, 160,000 nodes and 35 million visible text code units. Some formats are unsupported. Independent of OpenAI and Anthropic.","每次最多载入 64 个分卷、64 MiB 对话 JSON。指定关键词后，可筛选最多 512 MiB 的对话数组。载入结果限 2 万个对话、16 万个节点和 3,500 万个可见文本字符单元。部分格式不受支持。本项目独立于 OpenAI 和 Anthropic。"],
  safety:["The app makes no data requests. Imported content stays in memory and is shown as text. The offline copy includes only the app and sample data. For sensitive archives, open the downloaded HTML in a trusted offline browser. Markdown export uses literal fenced blocks. No automatic redaction.","应用不请求外部数据。导入内容保留在内存中，按纯文本显示。离线版只含应用与示例。敏感记录建议用可信浏览器离线打开。Markdown 正文存为字面文本块，不自动脱敏。"],
  repo:["Code & feedback →","源码与反馈 →"], untitled:["Untitled conversation","未命名对话"],empty:["Open a ZIP or choose conversation JSON files.","打开 ZIP 或选择对话 JSON 文件。"],
  none:["No matching conversations.","没有匹配的对话。"],user:["You","用户"],assistant:["Assistant","助手"],current:["Current","当前"],other:["Alternate","备选"],unmarked:["Path","路径"],
  located:["From comparison","来自导出对比"],hit:["Search hit","搜索命中"], more:["Show full message","展开全文"],less:["Collapse","收起"],
- invalid:["Invalid conversation JSON.","对话 JSON 格式无效。"],shape:["Expected conversation JSON with a mapping.","请选择包含 mapping 的对话 JSON 文件。"],noData:["No readable chat messages found.","未找到可读对话。"],encoding:["Unable to read as UTF-8.","无法以 UTF-8 读取。"],
+ invalid:["Invalid conversation JSON.","对话 JSON 格式无效。"],shape:["Expected ChatGPT mapping or Claude chat_messages in the conversation JSON.","请选择带有 mapping 或 chat_messages 的对话 JSON。"],noData:["No readable chat messages found.","未找到可读对话。"],encoding:["Unable to read as UTF-8.","无法以 UTF-8 读取。"],
  big:["Import limits exceeded. Choose fewer files or smaller parts.","超过导入限制，请减少文件数量或使用更小的分卷。"],reading:["Reading on your device…","正在本机读取…"],
  fallback:["Current branch unavailable. Check the selected path.","缺少当前分支信息，请确认所选路径。"],broken:["Incomplete or cyclic parent links. Review the available messages.","上级节点缺失或循环，请核对现有消息。"],
  hitGone:["This match is outside the displayed path.","搜索结果在其他路径上。"],omitted:["non-text parts omitted","个非文本部分已省略"],artificial:["Synthetic sample","合成示例"]
@@ -2794,7 +2960,7 @@ function selectionNote(){
   const count=zh?"已选 "+a+" / "+b+" 个分卷":a+" of "+b+" parts selected";
   const number=zh?"扫描 "+info.scanned+" 条，载入 "+all.length+" 条":info.scanned+" scanned, "+all.length+" loaded";
   const limit=zh?"搜索只覆盖已载入的对话。更换范围请重新打开文件。":"Search covers the loaded conversations. Reopen the file for another selection.";
-  const gap=info.broken?(zh?" · 结构有误，跳过 "+info.broken+" 条":" · Skipped "+info.broken+" with parent errors"):"";
+  const gap=info.broken?(zh?" · 分支无法核对，跳过 "+info.broken+" 条":" · Skipped "+info.broken+" without reliable paths"):"";
   box.textContent=count+" · "+number+gap+((info.filtered||a!==b)?" · "+limit:"");
 }
 function modalMessage(text=""){
@@ -3019,7 +3185,7 @@ async function runClues(preferRecord=null,scroll=false){
 function showClueResult(index){
   if(!clueSpec||$("clueInput").value!==clueText)return;
   const total=clueList.length;
-  const skipped=clueSkipped?(zh?" · 跳过结构有误的对话 "+clueSkipped:" · "+clueSkipped+" skipped for parent errors"):"";
+  const skipped=clueSkipped?(zh?" · 跳过无法核对分支的对话 "+clueSkipped:" · "+clueSkipped+" skipped for uncertain paths"):"";
   if(!total){clueNotice(t("clueEmpty")+skipped);return;}
   if(index<0||index>=total)return;
   clueAt=index;
@@ -3189,9 +3355,9 @@ function drawBookList(){
     const rec=results[i].record;
     const button=el("button","entry");
     button.append(el("strong",null,rec.title||t("untitled")));
-    const howmany=zh?rec.tips.length+" 条路径":rec.tips.length+(rec.tips.length===1?" path":" paths");
+    const howmany=rec.orderOnly?t("fileOrder"):zh?rec.tips.length+" 条路径":rec.tips.length+(rec.tips.length===1?" path":" paths");
     const place=demo?t("artificial"):(zh?"文件 ":"File ")+rec.source+" · #"+rec.number;
-    button.append(el("small",null,[howmany,rec.dateText||place].join("  ·  ")));
+    button.append(el("small",null,[rec.provider,howmany,rec.dateText||place].join("  ·  ")));
     if(results[i].hit!==null)button.append(el("small","where",t(results[i].fromComparison?"located":"hit")));
     button.onclick=()=>showBook(i);frag.append(button);
   }
@@ -3220,7 +3386,7 @@ function showBook(index,keep=false){
   const {record:r,hit}=results[index];
   $("title").textContent=r.title||t("untitled");
   const origin=demo?t("artificial"):(zh?"文件 ":"File ")+r.source+" · #"+r.number;
-  $("about").textContent=[origin,r.dateText,zh?r.visible+" 个可见节点":r.visible+" visible nodes"].filter(Boolean).join("   ·   ");
+  $("about").textContent=[r.provider,origin,r.dateText,zh?r.visible+" 个可见节点":r.visible+" visible nodes"].filter(Boolean).join("   ·   ");
   if(!keep)branch=Math.max(0,findBranch(r,hit));
   drawPath(keep);
 }
@@ -3256,7 +3422,8 @@ function drawPath(keep=false) {
   $("strip").replaceChildren(strip);
   hitIndex=clueFocus?clueFocus.path.positions[clueFocus.which]-1:pathRows.findIndex(m=>m.id===hit);
   const warnings=[];
-  if(r.selected===null)warnings.push(t("fallback"));
+  if(r.orderOnly)warnings.push(t("orderNote"));
+  else if(r.selected===null)warnings.push(t("fallback"));
   if(current.incomplete||r.bad)warnings.push(t("broken"));
   if(hit!==null && hitIndex<0)warnings.push(t("hitGone"));
   $("warning").textContent=warnings.join(" ");$("warning").hidden=!warnings.length;
@@ -3278,7 +3445,7 @@ function drawOptions(select,r,selected,exclude=-1){
   for(let i=first;i<Math.min(count,first+80);i++){
     const tip=r.tips[i],body=r.nodes.get(tip).text.body;
     const label=r.selected===null?t("unmarked"):tip===r.selected?t("current"):t("other");
-    const opt=el("option",null,label+" "+(i+1)+"/"+count+" · "+body.slice(0,52).replace(/\s+/g," "));
+    const opt=el("option",null,r.orderOnly?t("fileOrder"):label+" "+(i+1)+"/"+count+" · "+body.slice(0,52).replace(/\s+/g," "));
     opt.value=String(i);opt.disabled=i===exclude;frag.append(opt);
   }
   select.replaceChildren(frag);select.value=String(selected);
@@ -3571,11 +3738,17 @@ const SnapUI = (() => {
     ],
     heading: ["Where did that answer go?", "以前的回答去哪了？"],
     explain: [
-      "Compare two ChatGPT exports on this device. Follow a reply even when the default path has changed.",
-      "在本机对比两次 ChatGPT 导出。即使默认路径变了，也能沿着分支找回旧回复。",
+      "Compare ChatGPT or Claude exports on this device. Find an answer that moved to another branch.",
+      "在本机对比 ChatGPT 或 Claude 导出，找回移到其他分支的回答。",
     ],
     back: ["← Reader", "← 回阅读器"],
-    try: ["Try two exports", "试用两份示例"],
+    try: ["ChatGPT example", "ChatGPT 示例"],
+    tryClaude: ["Claude example", "Claude 示例"],
+    sameKeys: ["Same title. Same ID. Different apps.", "同一标题和标识，两个不同应用。"],
+    accountNote: [
+      "Two fictional chats switch places in B. Match each within its own app. The Claude reply about locker 17 is still there.",
+      "两条虚构的对话在 B 中交换了位置。按来源分别配对后，仍可找回 Claude 中提到 17 号柜的回答。",
+    ],
     forget: ["Clear A & B", "清空 A 和 B"],
     earlier: ["Earlier export", "先前的导出"],
     later: ["Later export", "后来的导出"],
@@ -3590,12 +3763,12 @@ const SnapUI = (() => {
     ],
     rules: ["How matching works and what stays private", "配对规则与隐私说明"],
     joins: [
-      "Choose two complete exports from the same account. Each conversation needs a unique id or conversation_id in each export. When both fields exist they must agree. Duplicates, malformed records, unusable current paths and ambiguous matches go to Review. Titles, dates and array order cannot establish identity.",
-      "请使用同一账号的两次完整导出。每侧用唯一的 id 或 conversation_id 配对，同时存在的两个字段必须一致。重复、损坏、无法确认当前路径或配对不明确的记录列入待核对。不按标题、时间或数组顺序推断身份。",
+      "Use the same account for both snapshots of each app. ChatGPT uses id or conversation_id. If both exist, they must agree. Claude uses uuid. IDs never match across apps. Duplicates, malformed records, unusable current paths and ambiguous matches go to Review. Titles, dates and array order cannot establish identity.",
+      "每种应用请用同一账号的两次导出。ChatGPT 按 id 或 conversation_id 配对，同时存在时两者必须一致。Claude 按 uuid 配对。不同应用的标识互不匹配。重复、损坏、无法确认当前路径或配对不明确的记录列入待核对。不按标题、时间或数组顺序推断身份。",
     ],
     messageRule: [
-      "Inside a paired chat, a turn is identified by its mapping key. Compare visible role, line-ending-normalized text, omitted part count and nearest visible parent. The default path follows current_node. Its first shared turns use keys, so the words may still differ.",
-      "在已配对的对话中，按 mapping 键识别消息。对比可见角色、统一换行后的文字、省略的部分数量和最近的可见上级。默认路径由 current_node 决定。开头的共有消息按键统计，文字仍可能改变。",
+      "Within a pair we use ChatGPT mapping keys or Claude message UUIDs. Compare visible role, line-ending-normalized text, omitted part count and nearest visible parent. The default path follows current_node or current_leaf_message_uuid. Its first shared turns use keys, so the words may still differ.",
+      "在已配对的对话中，按 ChatGPT 的 mapping 键或 Claude 的消息 UUID 识别消息。对比可见角色、统一换行后的文字、省略的部分数量和最近的可见上级。默认路径由 current_node 或 current_leaf_message_uuid 决定。开头的共有消息按键统计，文字仍可能改变。",
     ],
     coverage: [
       "Only visible user and assistant text is read. Hidden rows, tool calls, attachments, dates, layout and the content of non-text parts are outside the comparison. Titles are trimmed to 500 characters. A matching phrase on another key is a lead. It cannot prove the same message survived.",
@@ -3659,9 +3832,13 @@ const SnapUI = (() => {
       "No readable conversation graph or visible messages in this entry.",
       "本条记录没有可读的对话结构或可见消息。",
     ],
+    order: [
+      "This Claude export has no parent links. Open it in the reader to browse file order. A comparison needs a verified branch.",
+      "这条 Claude 对话缺少上级链接。可在阅读器按文件顺序查看，无法确定分支并参与对比。",
+    ],
     current: [
-      "No visible endpoint for current_node. The default path is uncertain.",
-      "current_node 没有可见的终点，无法确定默认路径。",
+      "The export does not identify a visible endpoint for the default path.",
+      "导出中没有可用的当前终点，无法确定默认路径。",
     ],
     counterpart: [
       "The corresponding ID on the other side is ambiguous or unreadable.",
@@ -3675,6 +3852,7 @@ const SnapUI = (() => {
   let input = { A: fresh(), B: fresh() },
     comparison = null,
     synthetic = false,
+    mixedDemo = false,
     flipped = false;
   let selectionAt = 0,
     filtered = [],
@@ -3718,8 +3896,7 @@ const SnapUI = (() => {
         I("Opened from export ", "来自导出 ") +
         saved.side +
         " · " +
-        I("Path ", "路径 ") +
-        (saved.target + 1) +
+        (saved.orderOnly ? t("fileOrder") : I("Path ", "路径 ") + (saved.target + 1)) +
         I(" · return to restore your library", " · 返回时恢复阅读列表");
     }
     if (!active()) return;
@@ -3754,6 +3931,8 @@ const SnapUI = (() => {
     $("sourceB").disabled = needA;
     $("importHelp").textContent = L(following ? "focusImport" : "import");
     $("sampleExports").hidden = synthetic;
+    $("tryClaude").hidden = synthetic || picked;
+    $("accountNote").hidden = !mixedDemo;
     $("demoExports").hidden = !synthetic;
     $("forgetExports").disabled =
       !slots.some((side) => input[side].reading || input[side].error || input[side].data) &&
@@ -3852,7 +4031,7 @@ const SnapUI = (() => {
   }
   function clear() {
     input = { A: fresh(), B: fresh() };
-    synthetic = flipped = wrongDrop = false;
+    synthetic = mixedDemo = flipped = wrongDrop = false;
     $("followA").checked = false;
     $("focusWord").value = "";
     saved = null;
@@ -3863,7 +4042,7 @@ const SnapUI = (() => {
     showSources();
   }
   function buildExample() {
-    const [a, b] = BranchChanges.samples(zh).map((data) =>
+    const [a, b] = (mixedDemo ? ClaudeAccount : BranchChanges).samples(zh).map((data) =>
       BranchChanges.parse(JSON.stringify(data)),
     );
     input = { A: { ...fresh(), data: flipped ? b : a }, B: { ...fresh(), data: flipped ? a : b } };
@@ -3872,6 +4051,7 @@ const SnapUI = (() => {
   function example(where) {
     clear();
     synthetic = true;
+    mixedDemo = where === "claude";
     buildExample();
     applyFilter({ rewritten: "hall", echo: "track", rewind: "board" }[where]);
   }
@@ -4044,7 +4224,8 @@ const SnapUI = (() => {
       );
       const titleText = el("strong", "", title(p));
       titleText.dir = "auto";
-      const state = el("span", "", L(p.kind));
+      const provider = p.b?.record?.provider || p.a?.record?.provider;
+      const state = el("span", "", [provider, L(p.kind)].filter(Boolean).join(" · "));
       const position = (e) => (e ? e.file + "." + e.number : "–");
       const tag = el("small", "", position(p.a) + " → " + position(p.b));
       const meta = el("span", "snapPairMeta");
@@ -4291,7 +4472,8 @@ const SnapUI = (() => {
     $("pairTitle").textContent = p ? title(p) : I("No matching conversations", "没有匹配的对话");
     $("pairBadge").textContent = p ? L(p.kind) : "";
     $("pairBadge").hidden = !p;
-    $("pairMeta").textContent = p ? "A   " + place(p.a) + "    /    B   " + place(p.b) : "";
+    const provider = p?.b?.record?.provider || p?.a?.record?.provider;
+    $("pairMeta").textContent = p ? (provider ? provider + " · " : "") + "A   " + place(p.a) + "    /    B   " + place(p.b) : "";
     $("turnNav").hidden = !shown.length;
     if (!p) {
       const clearSearch = button(I("Reset filters", "清除筛选"), () => {
@@ -4309,7 +4491,11 @@ const SnapUI = (() => {
       return;
     }
     if (p.issue) {
-      panel.append(infoCard(L("check"), L(p.issue), null, "pending"));
+      const entry = p.a || p.b;
+      const action = entry.record?.orderOnly
+        ? button(I("Read in file order", "按文件顺序阅读"), () => jump(p.a ? "A" : "B", null), "primary openList")
+        : null;
+      panel.append(infoCard(L("check"), L(p.issue), action, "pending"));
       panel.append(
         el(
           "p",
@@ -4514,6 +4700,7 @@ const SnapUI = (() => {
       withTitle: $("withTitle").checked,
       side,
       target,
+      orderOnly: rec.orderOnly,
     };
     borrowing = true;
     try {
@@ -4572,6 +4759,10 @@ const SnapUI = (() => {
   }
   $("versions").onclick = $("returnVersions").onclick = () => open();
   $("backToReader").onclick = back;
+  $("tryClaude").onclick = () => {
+    example("claude");
+    $("changesHeading").focus({ preventScroll: true });
+  };
   $("sampleExports").onclick = () => {
     example("rewind");
     $("changesHeading").focus({ preventScroll: true });
