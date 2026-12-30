@@ -84,6 +84,8 @@ def main():
             expect(get("#clipChecks input:checked")).to_have_count(2)
             get("#clipTerms").fill("Lantern Bay\nSea Cliffs")
             preview=p.frame_locator("#clipPreview")
+            expect(get("#clipSave")).to_be_enabled()
+            expect(get("#clipPreview")).to_be_visible()
             expect(preview.locator("article").nth(1)).to_contain_text("⟦…⟧")
             expect(get("#clipCounts")).to_contain_text("1 / 1")
             for w in (320,375,615,730,815,970,1310):
@@ -124,6 +126,8 @@ def main():
             assert "Lantern Bay" in receive("#md").decode()
             click("#swap")
             click("#excerpt")
+            expect(get("#clipPreview")).to_be_visible()
+            expect(get("#clipSave")).to_be_enabled()
             expect(preview.locator("body")).to_contain_text("mountains")
             assert "Lantern" not in get("#clipPreview").get_attribute("srcdoc")
             click("#clipClose")
@@ -183,7 +187,33 @@ def main():
         downloads=[]
         p.on("download",lambda d:downloads.append(d.suggested_filename))
         click("#clipSave")
+        expect(get("#clipSave")).to_be_enabled()
         expect(preview.locator("article div").first).to_contain_text("<script>⟦…⟧(1)</script>")
+        # Simulated slow navigation. Even a late load event on a detached frame
+        # cannot reveal old text or enable a download of that earlier document.
+        state=p.evaluate("""() => {
+          const format=document.querySelector('#clipFormat');
+          const save=document.querySelector('#clipSave');
+          const update=()=>format.dispatchEvent(new Event('change'));
+          update();
+          const prev=document.querySelector('#clipPreview');
+          const pending=prev.hidden&&save.disabled;
+          update();
+          const next=document.querySelector('#clipPreview');
+          prev.dispatchEvent(new Event('load'));
+          const guarded=!prev.isConnected&&next.hidden&&save.disabled;
+          const input=document.querySelector('#clipTerms');
+          input.value="PRIVATE_TEST_9";
+          input.dispatchEvent(new Event('input'));
+          next.dispatchEvent(new Event('load'));
+          return [pending,guarded,!next.isConnected&&save.disabled];
+        }""")
+        assert state==[True,True,True],state
+        expect(get("#clipSave")).to_be_enabled()
+        expect(get("#clipPreview")).to_be_visible()
+        assert "PRIVATE_TEST_9" not in get("#clipPreview").get_attribute("srcdoc")
+        assert get("#clipPreview").get_attribute("sandbox")==""
+        expect(preview.locator("article div").first).to_contain_text("<script>alert(1)</script>")
         assert not downloads
         click("#clipClose")
         assert get("#clipPreview").get_attribute("srcdoc") is None

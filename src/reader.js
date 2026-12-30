@@ -715,13 +715,23 @@ function drawSplitPage(){
   $("later").disabled=splitStart+perSide>=length;
 }
 let clipRows=null,clipSkip=new Set(),clipDraft=null,clipTimer=null;
+function previewFrame() {
+  const frame=el("iframe");
+  frame.id="clipPreview";frame.hidden=true;
+  frame.title=t("clipPreview");frame.setAttribute("sandbox","");
+  frame.setAttribute("referrerpolicy","no-referrer");
+  return frame;
+}
 function clearDraft(replaceHTML=false) {
   clearTimeout(clipTimer);
   clipDraft=null;
   $("clipSave").disabled=true;
   $("clipPreview").hidden=$("clipSource").hidden=true;
-  // Avoid navigating to an intermediate blank document on every live update.
-  if(!replaceHTML&&$("clipPreview").hasAttribute("srcdoc"))$("clipPreview").removeAttribute("srcdoc");
+  // A slow frame must not finish after a change or leave the previous
+  // excerpt underneath a new selection, particularly while adding a mask.
+  const frame=$("clipPreview");
+  frame.onload=null;
+  if(!replaceHTML&&frame.hasAttribute("srcdoc"))frame.replaceWith(previewFrame());
   $("clipSource").textContent=$("clipSize").textContent=$("clipCounts").textContent="";
   $("clipNotice").hidden=$("clipError").hidden=true;
   $("clipNotice").textContent=$("clipError").textContent="";
@@ -761,15 +771,22 @@ function previewExcerpt() {
       $("clipNotice").hidden=false;
     }
     $("clipSize").textContent=readableSize(new Blob([text]).size);
-    $("clipPlaceholder").hidden=true;
+    function ready(){
+      $("clipPlaceholder").hidden=true;
+      clipDraft={text,format};$("clipSave").disabled=false;
+    }
     if(format==="html") {
-      if($("clipPreview").getAttribute("srcdoc")!==text)$("clipPreview").srcdoc=text;
-      $("clipPreview").hidden=false;
+      const frame=previewFrame();
+      frame.onload=()=>{
+        if(frame!==$("clipPreview")||!$("clip").open)return;
+        frame.onload=null;frame.hidden=false;ready();
+      };
+      frame.srcdoc=text;
+      $("clipPreview").replaceWith(frame);
     }else{
       $("clipSource").textContent=text;$("clipSource").hidden=false;
-      $("clipSource").scrollTop=0;
+      $("clipSource").scrollTop=0;ready();
     }
-    clipDraft={text,format};$("clipSave").disabled=false;
   }catch(e){clearDraft();clipWarning(e);}
 }
 function updateChecks(){

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-oa4iNDyfV9NQMscyu6I5ab93WDH/roMQ7nhc8dq1OJo=' 'sha256-x7LHu4vS3jrLDWZfjfAwaNh8ZD4Xk1+yoCIEV/W1b34=' 'sha256-G9FkOqQmlGP1R/EpCazrMcox7C6Nzlk6gffdQDkGpnA='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-oa4iNDyfV9NQMscyu6I5ab93WDH/roMQ7nhc8dq1OJo=' 'sha256-x7LHu4vS3jrLDWZfjfAwaNh8ZD4Xk1+yoCIEV/W1b34=' 'sha256-YXbxua/alC9nUoV09LxT2Xn2Prq9AX9Wxmwg4qLeKEk='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Compare two ChatGPT exports locally. Recover an old answer on another branch, find clues along one path and save a masked excerpt offline.">
 <title>Branch Reader · Offline chat export viewer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect fill='%235e438e' width='48' height='48' rx='13'/%3E%3Cpath fill='none' stroke='white' stroke-width='3' d='M14 11v26m0-7C14 17 34 27 34 12'/%3E%3Cg fill='%23f0ce73'%3E%3Ccircle cx='14' cy='11' r='5'/%3E%3Ccircle cx='34' cy='11' r='5'/%3E%3Ccircle cx='14' cy='37' r='5'/%3E%3C/g%3E%3C/svg%3E">
@@ -3238,13 +3238,23 @@ function drawSplitPage(){
   $("later").disabled=splitStart+perSide>=length;
 }
 let clipRows=null,clipSkip=new Set(),clipDraft=null,clipTimer=null;
+function previewFrame() {
+  const frame=el("iframe");
+  frame.id="clipPreview";frame.hidden=true;
+  frame.title=t("clipPreview");frame.setAttribute("sandbox","");
+  frame.setAttribute("referrerpolicy","no-referrer");
+  return frame;
+}
 function clearDraft(replaceHTML=false) {
   clearTimeout(clipTimer);
   clipDraft=null;
   $("clipSave").disabled=true;
   $("clipPreview").hidden=$("clipSource").hidden=true;
-  // Avoid navigating to an intermediate blank document on every live update.
-  if(!replaceHTML&&$("clipPreview").hasAttribute("srcdoc"))$("clipPreview").removeAttribute("srcdoc");
+  // A slow frame must not finish after a change or leave the previous
+  // excerpt underneath a new selection, particularly while adding a mask.
+  const frame=$("clipPreview");
+  frame.onload=null;
+  if(!replaceHTML&&frame.hasAttribute("srcdoc"))frame.replaceWith(previewFrame());
   $("clipSource").textContent=$("clipSize").textContent=$("clipCounts").textContent="";
   $("clipNotice").hidden=$("clipError").hidden=true;
   $("clipNotice").textContent=$("clipError").textContent="";
@@ -3284,15 +3294,22 @@ function previewExcerpt() {
       $("clipNotice").hidden=false;
     }
     $("clipSize").textContent=readableSize(new Blob([text]).size);
-    $("clipPlaceholder").hidden=true;
+    function ready(){
+      $("clipPlaceholder").hidden=true;
+      clipDraft={text,format};$("clipSave").disabled=false;
+    }
     if(format==="html") {
-      if($("clipPreview").getAttribute("srcdoc")!==text)$("clipPreview").srcdoc=text;
-      $("clipPreview").hidden=false;
+      const frame=previewFrame();
+      frame.onload=()=>{
+        if(frame!==$("clipPreview")||!$("clip").open)return;
+        frame.onload=null;frame.hidden=false;ready();
+      };
+      frame.srcdoc=text;
+      $("clipPreview").replaceWith(frame);
     }else{
       $("clipSource").textContent=text;$("clipSource").hidden=false;
-      $("clipSource").scrollTop=0;
+      $("clipSource").scrollTop=0;ready();
     }
-    clipDraft={text,format};$("clipSave").disabled=false;
   }catch(e){clearDraft();clipWarning(e);}
 }
 function updateChecks(){
