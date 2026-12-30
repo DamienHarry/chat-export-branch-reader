@@ -27,11 +27,11 @@ Open the example, or extract the ZIP and open `index.html` in a recent browser. 
 
 Open [the two-stop example](https://damienharry.github.io/chat-export-branch-reader/#clues), or choose **Find with several clues** in the built-in library. No export required.
 
-| Enter one clue per line | Result | Try next |
-| --- | --- | --- |
-| `Pine Valley` and `Lantern Bay` | Both are message #4. They belong to two different replies. | **Compare paths** highlights each stop on its own side. |
-| `u: itinerary` and `a: Lantern Bay` | Only path 2 matches. Its shortest passage is #3–4. | **Excerpt matches** checks those two messages. |
-| `a: coastal stops` and `a: Lantern Bay` | Both occur in one answer. | **Read passage**. Use A and B to inspect each match. |
+Enter one clue per line. Try these pairs in order.
+
+1. **Different replies.** Both `Pine Valley` and `Lantern Bay` appear in message #4. Select **Compare paths** to see each stop on its own side.
+2. **One path.** `u: itinerary` and `a: Lantern Bay` match only path 2. Its shortest passage is #3–4. **Excerpt matches** checks those two messages.
+3. **One answer.** `a: coastal stops` and `a: Lantern Bay` both match #4 on path 2. Select **Read passage** and use A and B to inspect each match.
 
 Now try [the three-stop example](https://damienharry.github.io/chat-export-branch-reader/#three). Each pair of **Lighthouse**, **Bookshop** and **Windmill** occurs together. All three never do. Expand **Smallest conflict** and choose **Omit B**. Path 3 contains the lighthouse and the windmill. The same [fictional JSON](examples/three-branches.json) works offline.
 
