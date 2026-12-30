@@ -1,14 +1,28 @@
 # Chat Export Branch Reader
 
-**Did those words appear in the same answer, along one path, or in different versions?** Search a ChatGPT ZIP or JSON on your computer. Jump to the shortest passage containing your clues. If the clues split across answers, see exactly where. Compare paths and save just the messages you choose.
+**Where did that answer go?** Compare two ChatGPT exports, jump to the earlier answer on a different branch, or see exactly which words changed. One HTML file. Your conversations stay on your device.
 
-[**Try two clues**](https://damienharry.github.io/chat-export-branch-reader/#clues) · [Three clues](https://damienharry.github.io/chat-export-branch-reader/#three) · [Open reader](https://damienharry.github.io/chat-export-branch-reader/) · [v1.0.0 HTML](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html) · [Current source ZIP](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip) · [中文说明](#chinese-guide) · [Issues](https://github.com/DamienHarry/chat-export-branch-reader/issues)
+[**Find the old answer**](https://damienharry.github.io/chat-export-branch-reader/#rewind) · [Spot an edit](https://damienharry.github.io/chat-export-branch-reader/#rewritten) · [Open one export](https://damienharry.github.io/chat-export-branch-reader/) · [Download current source](https://github.com/DamienHarry/chat-export-branch-reader/archive/refs/heads/main.zip) · [中文说明](#chinese-guide) · [Issues](https://github.com/DamienHarry/chat-export-branch-reader/issues)
 
-[![Three messages lead to two possible routes. Searching for Lantern Bay finds the alternate coastal answer.](compare.png)](https://damienharry.github.io/chat-export-branch-reader/)
+[![Both exports contain 11 visible messages. The newer one opens on Pine Valley, but the original Lantern Bay answer is still on path 2.](rewind.png)](https://damienharry.github.io/chat-export-branch-reader/#rewind)
 
-**Offline use** — Choose **Save app** on the live demo or extract the current ZIP and open `index.html`. The original v1.0.0 HTML predates ZIP import, side-by-side comparison and excerpts. The [v1.0.0 release](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.0.0) includes the license and [SHA-256 checksum](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/SHA256SUMS.txt).
+**Offline use** · Choose **Save app** on the demo, or unzip the current source and open `index.html`. No installation, API key or server required. The original [v1.0.0 HTML](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html) predates ZIP imports, export comparison and masked excerpts. Its [checksum](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/SHA256SUMS.txt) applies only to [that release](https://github.com/DamienHarry/chat-export-branch-reader/releases/tag/v1.0.0).
+
+## Eleven messages in each export. Three different surprises.
+
+1. [**The last train**](https://damienharry.github.io/chat-export-branch-reader/#rewind) switches from Lantern Bay at 23:40 to Pine Valley at 23:10. Choose **Open original in B**. Path 2 still contains the earlier answer. Select **Return to comparison** to continue.
+2. [**Doors open**](https://damienharry.github.io/chat-export-branch-reader/#rewritten) changes from 18:30 to 19:30 on the same message key. The changed digit is highlighted.
+3. [**Platform number**](https://damienharry.github.io/chat-export-branch-reader/#echo) repeats the same sentence on a new key. The reader can show where the words reappear. The new key leaves the message identity uncertain.
+
+Try the fictional files yourself with [A](examples/before.json) and [B](examples/after.json). The two “Station notes” have the same title but different IDs, so each stands alone. [Check the expected counts](examples/branch-changes.json).
+
+For your own history, choose **Compare two exports**. Pick one ZIP or a group of JSON parts on each side. Both sides should come from the same account. Keep A earlier and B later. The app never infers chronology from filenames or dates.
+
+**Looking for a line from a very large archive?** Before choosing files, enable **Follow a phrase from A**. Type `18:30` for the example. The reader finds those words in A, then looks for the same conversation ID in B even if that line changed. This mode can scan up to 512 MiB of JSON arrays per side. Its [report](examples/branch-follow.json) only covers the selected conversations. [Matching rules, large examples and report fields](COMPARISON.md).
 
 ## Find the alternate answer in 30 seconds
+
+[![A single conversation with two routes and a search result on the alternate path.](compare.png)](https://damienharry.github.io/chat-export-branch-reader/)
 
 Open the example, or extract the ZIP and open `index.html` in a recent browser. The three built-in conversations are fictional.
 
@@ -103,6 +117,20 @@ Imported messages are shown as text. Markdown export wraps message bodies in lit
 
 请从在线示例选择「离线版」，或下载当前源码并打开 `index.html`。[旧版 v1.0.0](https://github.com/DamienHarry/chat-export-branch-reader/releases/download/v1.0.0/chat-export-branch-reader.html) 尚不支持 ZIP 导入和并排比较。
 
+### 两次导出都有 11 条消息，原来的回复去哪了？
+
+[![两次导出各有 11 条消息。默认答案变成了松谷，灯塔湾的旧回答仍在路径 2 上。](rewind-zh.png)](https://damienharry.github.io/chat-export-branch-reader/#rewind-zh)
+
+1. 打开[末班车示例](https://damienharry.github.io/chat-export-branch-reader/#rewind-zh)。新版默认显示松谷 23:10。点「在 B 中打开原消息」，会跳到路径 2 的第 4 条，那里还写着灯塔湾 23:40。
+2. 点「返回导出对比」，选择[开门时间](https://damienharry.github.io/chat-export-branch-reader/#rewritten-zh)。同一条消息从 18:30 变为 19:30，变化的数字会高亮。
+3. [站台编号](https://damienharry.github.io/chat-export-branch-reader/#echo-zh)里两句文字完全一样，但标识不同，只能确认这句话再次出现了。两份「车站备忘」只有标题相同，也会分开列出。
+
+手动试用可选[旧样例](examples/before-zh.json)和[新样例](examples/after-zh.json)。换成自己的数据时，点「对比两次导出」，A 和 B 各选同一账号的一次完整导出，支持一个 ZIP 或多个 JSON 分卷。先后顺序由你指定。找不到标识也可能是分卷不全。遇到重复标识、不明确的默认路径或损坏的关系，请按文件号和记录号核对。
+
+文件较大时，先勾选「追踪旧词」并输入 `18:30`，再依次打开 A、B。只在 A 搜索标题和可见消息，B 按对话标识追踪，因此能找到已经改写为 19:30 的回答。每侧最多扫描 512 MiB 对话数组，最多保留 64 MiB 匹配内容。统计文件只覆盖选中的记录，不含搜索词或原文。用自己的聊天记录试验前，可先阅读[样例生成和核对说明](COMPARISON.md#chinese)。
+
+### 只打开一次导出
+
 在本机搜索 ChatGPT 导出的对话。即使改写问题或重新生成回答后出现多个分支，也能单独阅读和保存其中一条路径。
 
 1. [打开阅读器](https://damienharry.github.io/chat-export-branch-reader/)，选「试用 ZIP 示例」，或拖入[练习用的 ZIP](examples/branch-reader-example.zip)。保持两个分卷勾选，输入 `Lantern Bay`，选「搜索并打开」。扫描 3 条虚构对话后，只载入命中的 1 条，并定位到第 2 条路径的海岸路线。
@@ -145,17 +173,19 @@ node compare.cjs older.zip newer.zip --check
 node compare.cjs --before part-1.json --before part-2.json --after newer.zip
 ```
 
-With `--check`, exit 0 means every conversation paired and the visible comparison found no difference. Exit 1 means a change or an unresolved entry. Invalid input and read failures exit 2 in either mode. Node 18 also works for ZIPs up to 64 MiB. Redirect standard output if you want a report file. Neither mode prints titles, IDs, filenames, dates or messages, but the counts and optional positions may themselves be sensitive.
+Use `--follow` to read a phrase from standard input. For example, `echo 18:30 | node compare.cjs examples/before.json examples/after.json --follow --rows` finds one edited answer. Keep personal searches out of shell history by redirecting input from a private local file or using the browser instead.
+
+With `--check`, exit 0 means every conversation within the selected scope paired and the visible comparison found no difference. Exit 1 means a change or an unresolved entry. Invalid input and read failures exit 2 in either mode. Node 18 also works for ZIPs up to 64 MiB. Redirect standard output if you want a report file. Neither mode prints titles, IDs, filenames, dates or messages, but the counts and optional positions may themselves be sensitive.
 
 ## Development
 
-Use Node.js 18 or later and run `node --test test.cjs snapshots.test.cjs` from the project folder. No package installation is needed. The tests exercise the actual embedded parser, including a reverse-ordered 12,000-node chain and 100 generated trees. They also check path reconstruction across 250 generated comparisons, streaming boundaries across 300 generated arrays, ZIP member selection, checksums and cancellation. A separate per-character oracle checks masking across 750 generated selections.
+Use Node.js 18 or later and run `node --test test.cjs snapshots.test.cjs` from the project folder. No package installation is needed. The tests compare both language samples against the published counts, exercise split imports and delayed replacements, and cover the actual embedded parser, including a reverse-ordered 12,000-node chain and 100 generated trees. They also check path reconstruction across 250 generated comparisons, streaming boundaries across 300 generated arrays, ZIP member selection, checksums and cancellation. A separate per-character oracle checks masking across 750 generated selections.
 
 Multi-clue tests compare 900 generated forests against enumeration and exercise 12,000 alternatives sharing a 12,000-message prefix. The engine tracks the latest match for each clue at every prefix. Only the detail view computes a minimum cover over up to 256 clue subsets and checks which subsets no single path can contain.
 
 Edit the files under [src](src/). The CLI and browser share the same parser, ZIP reader and comparison code. The standalone page pins its three script blocks in its Content Security Policy. Review the change, then run `node build.cjs --write` to generate `index.html` and refresh the hashes. Commit both source and generated output. Run `node build.cjs --check`, `node pin.cjs --check` and the tests before submitting. These hashes constrain inline execution in the page. They cannot establish that the downloaded file itself is trustworthy.
 
-For an optional UI check, install Python Playwright with a browser, then run `python3 browser_test.py`. Set `TEST_ENGINE` to `chromium`, `firefox` or `webkit`. The check uses fictional conversations and blocks external requests.
+For an optional UI check, install Python Playwright with a browser, then run `python3 browser_test.py` and `python3 -B browser_snapshots.py`. Set `TEST_ENGINE` to `chromium`, `firefox` or `webkit`. The check uses fictional conversations and blocks external requests.
 
 When reporting a bug, describe the browser, expected path and actual result. Use **invented text and IDs** in a minimal example. Add a regression test for changes to matching or export.
 

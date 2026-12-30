@@ -46,6 +46,11 @@ jobs:
             node pin.cjs --check
             node --test test.cjs snapshots.test.cjs
             node compare.cjs examples/before.json examples/before.json --check
+            if [[ -f examples/make_large_pair.py ]]; then
+              python3 -B examples/make_large_pair.py "$RUNNER_TEMP/pair" --mib 4
+              printf '%s\n' '18:30' | node compare.cjs "$RUNNER_TEMP/pair/A.zip" "$RUNNER_TEMP/pair/B.zip" --follow > "$RUNNER_TEMP/follow.json"
+              node -e 'const r=require(process.argv[1]);if(r.matched!==1||r.messages.edited!==1||r.format!=="branch-follow/1")process.exit(1)' "$RUNNER_TEMP/follow.json"
+            fi
           else
             # Old release tags contain a single source file and test suite.
             node --test test.cjs

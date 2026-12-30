@@ -1,0 +1,43 @@
+{
+  "format": "branch-changes/1",
+  "before": {
+    "parts": 1,
+    "records": 4,
+    "visible": 11,
+    "review": 0,
+    "omitted": 0
+  },
+  "after": {
+    "parts": 1,
+    "records": 4,
+    "visible": 11,
+    "review": 0,
+    "omitted": 0
+  },
+  "matched": 3,
+  "renamed": 0,
+  "counts": {
+    "branch": 2,
+    "changed": 1,
+    "cut": 0,
+    "longer": 0,
+    "side": 0,
+    "title": 0,
+    "same": 0,
+    "before": 1,
+    "after": 1,
+    "check": 0
+  },
+  "messages": {
+    "kept": 7,
+    "edited": 1,
+    "notVisible": 0,
+    "missing": 1,
+    "newVisible": 0,
+    "newKeys": 1,
+    "movedOff": 1,
+    "movedOn": 1,
+    "newParent": 0,
+    "repeated": 1
+  }
+}

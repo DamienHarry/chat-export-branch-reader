@@ -494,3 +494,53 @@ test("a phrase piped on stdin stays out of CLI reports, diagnostics and argv", (
     assert.doesNotMatch(error.stderr, /SECRET-PHRASE/);
   }
 });
+
+test("the published count reports are reproducible in both languages", async () => {
+  for (const zh of [false, true]) {
+    const [left, right] = B.samples(zh);
+    const all = B.compare(snapshot(...left), snapshot(...right));
+    assert.deepEqual(B.report(all), JSON.parse(content("examples/branch-changes.json")));
+    const earlier = await subset([packet(...left)], "18:30");
+    const later = await subset([packet(...right)], earlier);
+    assert.deepEqual(
+      B.report(B.compare(earlier, later)),
+      JSON.parse(content("examples/branch-follow.json")),
+    );
+  }
+});
+test("following a phrase is equivalent to an ID join on the chosen records, even with unrelated repeats", async () => {
+  let seed = 719;
+  const next = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+  for (let run = 0; run < 35; run++) {
+    const left = [],
+      right = [];
+    for (let i = 0; i < 42; i++) {
+      const a = specimen("c" + i),
+        b = specimen("c" + i);
+      if (!i || next() < 0.4) a.mapping.pine.message.content.parts[0] += " trigger";
+      if (next() < 0.5) b.current_node = "pine";
+      if (next() < 0.5) b.mapping.coast.message.content.parts = ["trigger"];
+      left.push(a);
+      if (next() < 0.78) right.unshift(b);
+    }
+    const complete = B.compare(snapshot(...left), snapshot(...right));
+    const wanted = new Set(
+      left
+        .filter((a) => a.mapping.pine.message.content.parts[0].includes("trigger"))
+        .map((a) => a.id),
+    );
+    const expected = complete.pairs
+      .filter((p) => wanted.has(p.a.key))
+      .map((p) => [p.a.key, p.kind, p.diff]);
+    const a = await subset([packet(...left.slice(0, 8)), packet(...left.slice(8))], "trigger");
+    const b = await subset([packet(...right.slice(0, 11)), packet(...right.slice(11))], a);
+    const joined = B.compare(a, b);
+    assert.equal(joined.stats.after.scanned, right.length);
+    assert.equal(joined.stats.before.scanned, left.length);
+    assert.equal(joined.stats.after.records, right.filter((x) => wanted.has(x.id)).length);
+    assert.deepEqual(
+      joined.pairs.map((p) => [p.a.key, p.kind, p.diff]),
+      expected,
+    );
+  }
+});
